@@ -1,6 +1,6 @@
 name: build
 
-# Todo push e pull request constrói as duas variantes e roda o
+# Todo push e pull request constrói a imagem e roda o
 # tests/check-image.sh do 'just check'. Publicar é só no agendamento semanal
 # (sábado 06:00 UTC, antes da atualização automática das 04:00 em Brasília)
 # ou à mão, com a caixa 'publish' marcada — nunca num push. Ver PROJECT.md
@@ -21,6 +21,8 @@ on:
 
 env:
   FEDORA_MAJOR: "45"
+  BASE_IMAGE: ghcr.io/ublue-os/base-main:45
+  IMAGE: arkmos
 
 # Só push e pull request se cancelam: uma publicação interrompida entre o
 # push e a assinatura deixaria no registry uma imagem sem assinatura.
@@ -53,46 +55,27 @@ jobs:
         run: just lint
 
   build:
-    name: build (${{ matrix.variant }})
+    name: build
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
       id-token: write
 
-    # Uma variante por job: as duas juntas não cabem no disco do runner.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # A variante padrão publica sob o nome sem sufixo.
-          - variant: base
-            suffix: ""
-            base_image: ghcr.io/ublue-os/base-main:45
-            publishable: true
-
-          # Publicar esta redistribui o driver NVIDIA: ver PROJECT.md §28.4.
-          - variant: nvidia
-            suffix: "-nvidia"
-            base_image: ghcr.io/ublue-os/base-nvidia:45
-            publishable: true
-
     env:
       # Avaliado no nível do job porque o 'if' de um passo não enxerga o
       # 'env' definido nesse mesmo passo.
       HAS_SIGNING_KEY: ${{ secrets.SIGNING_SECRET != '' }}
-      IMAGE: arkmos${{ matrix.suffix }}
 
       # Agendamento semanal, ou manual com a caixa marcada.
       PUBLICAR: ${{ (github.event_name == 'schedule'
-                     || (github.event_name == 'workflow_dispatch' && inputs.publish))
-                    && matrix.publishable }}
+                     || (github.event_name == 'workflow_dispatch' && inputs.publish)) }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # A imagem passa de 8 GB (11 GB a NVIDIA), mais do que o runner tem livre.
+      # A imagem passa de 8 GB, mais do que o runner tem livre.
       - name: Liberar espaço em disco
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
@@ -128,8 +111,7 @@ jobs:
       - name: Construir imagem
         run: |
           podman build \
-            --build-arg BASE_IMAGE="${{ matrix.base_image }}" \
-            --build-arg ARKMOS_VARIANT="${{ matrix.variant }}" \
+            --build-arg BASE_IMAGE="${BASE_IMAGE}" \
             --build-arg ARKMOS_VERSION="${{ steps.tags.outputs.version }}" \
             --build-arg ARKMOS_COMMIT="${{ steps.tags.outputs.commit }}" \
             --build-arg ARKMOS_REGISTRY="${IMAGE_REGISTRY}" \

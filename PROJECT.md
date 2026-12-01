@@ -135,7 +135,6 @@ O que está em `/etc` está por exigência de quem lê o arquivo, e não por con
 /etc/hostname           lido pelo systemd em /etc
 /etc/greetd/            o greetd procura sua configuração em /etc
 /etc/xdg-desktop-portal/ caminho de configuração dos portais
-/etc/nvidia/            caminho dos application profiles do driver
 ```
 
 Conteúdo destinado a `/var` não é assado na imagem: é declarado em `tmpfiles.d` e reconciliado a cada boot.
@@ -200,30 +199,22 @@ Repositório da base: <https://github.com/ublue-os/main>
 
 Os componentes `ublue-os-*` que vêm na imagem estão sob MIT (`akmods-addons`, `nvidia-addons`) e Apache-2.0 (`signing`, `update-services`, `just`, `luks`, `udev-rules`).
 
-## 5.2 Duas variantes
+## 5.2 Uma imagem
 
 A versão major do Fedora permanece explícita, e a base é parametrizada por `ARG BASE_IMAGE`:
 
 ```text
-arkmos          ghcr.io/ublue-os/base-main:45      padrão, sem pilha NVIDIA
-arkmos-nvidia   ghcr.io/ublue-os/base-nvidia:45    driver NVIDIA assinado
+arkmos          ghcr.io/ublue-os/base-main:45      ~8,8 GB, sem pilha NVIDIA
 ```
 
-A diferença é **apenas** a imagem base: uma árvore `files/` só, um `Containerfile` só. A variante padrão é um subconjunto exato da variante NVIDIA — 79 pacotes a menos, nenhum pacote exclusivo.
-
-```text
-arkmos           ~8,8 GB
-arkmos-nvidia   ~11,1 GB
-```
-
-O Containerfile remove o que não se aplica (`/etc/nvidia`, drop-in do CDI) decidindo a partir do que a base realmente entregou, e não a partir de um build-arg — se a base-main passar a trazer o driver algum dia, a regra continua correta.
+Até 2026-12 havia também a `arkmos-nvidia`, sobre a `base-nvidia:45`, com a mesma árvore `files/` e o mesmo `Containerfile`. Foi descontinuada (seção 24).
 
 ## 5.3 Histórico da base
 
 ```text
 0.1.0 – 0.7.0    quay.io/fedora/fedora-bootc:44
 0.8.0 – 0.10.0   ghcr.io/ublue-os/base-main:44 (+ variante nvidia)
-0.11.0 –         ghcr.io/ublue-os/base-main:45 (+ variante nvidia)
+0.11.0 –         ghcr.io/ublue-os/base-main:45 (+ variante nvidia até 2026-12)
 ```
 
 Motivo da saída do `fedora-bootc`: ele é o tier "standard", voltado a servidor headless — não é uma base mínima nem uma base de desktop, e a pilha gráfica e de drivers teria de ser construída inteira.
@@ -1125,48 +1116,17 @@ Os diretórios que o tuned espera em `/var` são declarados em `tmpfiles.d` e n�
 
 # 24. NVIDIA
 
-A máquina alvo é um notebook com gráficos Intel integrados e uma **dGPU NVIDIA alternável pela BIOS**, mantida desligada por autonomia de bateria e ligada sob demanda. Com ela desligada, a GPU não aparece no `lspci` — a máquina se apresenta como se fosse só Intel.
+A primeira máquina alvo era um notebook com gráficos Intel integrados e uma **dGPU NVIDIA alternável pela BIOS**, mantida desligada. Para ela existiu, até 2026-12, a variante `arkmos-nvidia`: a mesma imagem sobre a `base-nvidia` do Universal Blue, com o driver assinado, o container toolkit, um perfil de buffer para compositores Wayland e um drop-in que pulava o `nvidia-cdi-refresh.service` sem a GPU no barramento. A troca entre as duas era `ujust arkmos-variant`.
 
-É isso que torna os akmods assinados um requisito real, e foi o que decidiu a base (seção 5).
+**Descontinuada em 2026-12.** A máquina seguinte não tem NVIDIA, e o GHCR não mostrava uso além do próprio CI e de uma máquina (3 downloads da última versão em 3 dias, contando o `skopeo inspect` do rechunk). Manter a variante custava um segundo job de ~11 GB em todo push e uma imagem a mais para verificar. Saíram com ela a matriz do workflow, o `variant=` do Justfile, o label `org.arkmos.variant`, a receita `arkmos-variant` e os arquivos de `files/` só dela.
 
-## 24.1 Estratégia
+O pacote `arkmos-nvidia` continua no GHCR com a última versão publicada, sem atualizações. Quem estiver nele volta para a imagem padrão com:
 
-A pilha NVIDIA vive numa **variante** da imagem, não num condicional dentro dela:
-
-```text
-arkmos          sem driver
-arkmos-nvidia   driver assinado + container toolkit
+```bash
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/alexrogaleski/arkmos:45
 ```
 
-Trocar de variante numa máquina instalada é `bootc switch` e um reboot, não uma reinstalação. A consequência aceita: na variante padrão, ligar a dGPU na BIOS não traz driver nenhum.
-
-## 24.2 Ajustes na variante NVIDIA
-
-```text
-files/etc/nvidia/nvidia-application-profiles-rc.d/
-    50-limit-free-buffer-pool-in-wayland-compositors.json
-files/usr/lib/systemd/system/nvidia-cdi-refresh.service.d/
-    50-arkmos-gpu-presente.conf
-```
-
-O `nvidia-cdi-refresh.service` vem da base e condiciona a existir `nvidia-smi` e `nvidia-ctk`, que existem sempre. Seu `ExecStart` é
-
-```text
-nvidia-smi -L || /usr/sbin/nvidia-smi -L || /usr/lib/wsl/lib/nvidia-smi -L
-```
-
-Sem GPU, os dois primeiros falham e o terceiro não existe: a unit morre com 127, reinicia cinco vezes e termina em `failed`. Isso acontece em toda VM de teste e aconteceria nesta máquina sempre que a dGPU estivesse desligada — o Aurora instalado carrega essa mesma falha em todo boot.
-
-O drop-in condiciona ao vendor PCI da NVIDIA:
-
-```ini
-[Service]
-ExecCondition=/bin/sh -c 'grep -qx 0x10de /sys/bus/pci/devices/*/vendor'
-```
-
-Com a GPU ausente, o systemd registra a unit como **pulada** em vez de **falhada**. O problema não é estético: um `systemctl --failed` que nunca está vazio deixa de servir para achar a falha seguinte.
-
-Condicionado ao hardware, e não a `/dev/nvidiactl`, de propósito: esse device pode ser criado sob demanda no primeiro uso do driver, e condicionar a ele arriscaria nunca gerar o CDI numa máquina que tem a GPU ligada.
+Se uma máquina com NVIDIA voltar a ser alvo, o caminho é o mesmo de antes: `BASE_IMAGE` apontando para a `base-nvidia`, que traz o driver pronto. O que a variante acrescentava está no histórico do Git, antes da remoção.
 
 ---
 
@@ -1641,7 +1601,7 @@ O padrão do Fedora é o `bgrt`, que desenha o logo gravado no firmware — nest
 
 **O tema só vale dentro do initramfs.** O `plymouthd` arranca do initramfs e continua, depois do switch-root, com o tema que carregou lá. O initramfs da base foi gerado com o `bgrt`: trocar o `plymouthd.conf` sem regerá-lo passa em qualquer verificação que olhe o sistema de arquivos, e o boot continua com o logo do fabricante.
 
-Por isso o `Containerfile` roda o `dracut` com os mesmos argumentos que a base usou (visíveis no `lsinitrd`, linha "Arguments") e com os `dracut.conf.d` que ela instalou — inclusive o `99-nvidia.conf` da variante NVIDIA. Rodando depois de todo o `/etc`, o initramfs também passa a levar o teclado `br`, que é onde uma senha de LUKS seria digitada.
+Por isso o `Containerfile` roda o `dracut` com os mesmos argumentos que a base usou (visíveis no `lsinitrd`, linha "Arguments") e com os `dracut.conf.d` que ela instalou. Rodando depois de todo o `/etc`, o initramfs também passa a levar o teclado `br`, que é onde uma senha de LUKS seria digitada.
 
 O `just check` confere o initramfs, e não só o `/usr`: tema, `plymouthd.conf`, teclado e o módulo `ostree` — sem ele o deployment não é montado e não há boot.
 
@@ -1652,7 +1612,7 @@ O `just check` confere o initramfs, e não só o `/usr`: tema, `plymouthd.conf`,
 ## 27.3 Resolvido na 0.8.0
 
 - **Status do systemd por cima do assistente de firstboot** — seção 12.3.
-- **`nvidia-cdi-refresh` falhando em todo boot** — seção 24.2.
+- **`nvidia-cdi-refresh` falhando em todo boot** — seção 24 (variante já descontinuada).
 - **`greetd` em loop de restart** — seção 8.3.
 - **Pausa final do assistente sem prazo**, que em janela pequena parecia travamento — seção 12.2.
 - **Config do greetd rejeitada pelo parser dele**, e o fallback de vt1 brigando com o `Restart=always` do greetd — seção 8.3. Foram as duas falhas do segundo teste em VM.
@@ -1684,7 +1644,7 @@ O título de cada entrada de boot sai do `PRETTY_NAME` do `/usr/lib/os-release` 
 
 ```text
 NAME="Arkmos"
-PRETTY_NAME="Arkmos 45.AAAAMMDD.N"          (variante NVIDIA: "Arkmos NVIDIA ...")
+PRETTY_NAME="Arkmos 45.AAAAMMDD.N"
 VERSION / OSTREE_VERSION                    a versão da imagem
 DEFAULT_HOSTNAME, HOME_URL, BUG_REPORT_URL  do Arkmos
 ID=fedora, VERSION_ID=44                    mantidos
@@ -1717,7 +1677,7 @@ systemd-tmpfiles --dry-run (resolve usuários e grupos de verdade)
 pacotes essenciais e componentes herdados da base
 ausência de podman-docker
 serviços habilitados, greetd como display-manager
-por variante: pilha NVIDIA presente/ausente e limpeza condicional
+ausência da pilha NVIDIA
 binários upstream instalados e executáveis, Nerd Font patched presente
 config do zsh carregando inteira SEM REDE, com plugins e módulos
 starship.toml lido e parseado (e não caindo no default em silêncio)
@@ -1739,7 +1699,6 @@ Três desses merecem nota, porque cobrem erro que só apareceria com a máquina 
 Dois detalhes que a experiência impôs:
 
 - `/etc/hostname` é lido com `podman cp` de um container criado, não com `podman run`: o podman faz bind-mount desse arquivo com o id do container, então dentro de um `run` ele sempre existe e a verificação passaria com a imagem vazia.
-- A variante é lida do label `org.arkmos.variant`, e não do nome da imagem: o nome é convenção do Justfile e do CI, o label é o que a máquina instalada consegue consultar depois.
 - `zsh -i` no container roda sem tty, então o zle não existe e o zsh-syntax-highlighting não instala os widgets: a verificação confere a variável dele (`ZSH_HIGHLIGHT_HIGHLIGHTERS`), e não a função.
 - As verificações do zsh e do mise rodam com `HOME=/tmp`: o `/root` da imagem é link para `var/roothome`, que só nasce no boot, e sem home gravável a verificação mediria o container descartável em vez da imagem.
 - O starship é conferido com `starship print-config`, procurando uma linha que só existe no arquivo da imagem: prova que ele achou o arquivo e que o TOML é válido — inválido, ele cai no padrão em silêncio. Não usar `starship config`, que abre o `$EDITOR` e pendura o build.
@@ -1753,7 +1712,7 @@ Dois detalhes que a experiência impôs:
 
 O workflow tem duas funções, e elas entram em momentos diferentes do projeto.
 
-**Verificar** vale agora. Cada push e cada pull request na `main` constrói as duas variantes e roda o mesmo `tests/check-image.sh` que o `just check` roda na máquina. É o que pega regressão enquanto o projeto muda rápido, sem depender de alguém lembrar de verificar antes de commitar.
+**Verificar** vale agora. Cada push e cada pull request na `main` constrói a imagem e roda o mesmo `tests/check-image.sh` que o `just check` roda na máquina. É o que pega regressão enquanto o projeto muda rápido, sem depender de alguém lembrar de verificar antes de commitar.
 
 **Publicar** é a peça que transforma o Arkmos de "reconstruir e reinstalar" em um sistema atualizável por `bootc upgrade`. Acontece de duas formas, e nunca num push — os pushes são muitos, e boa parte é documentação:
 
@@ -1764,8 +1723,7 @@ As tags seguem o esquema por data: `45.AAAAMMDD.N`, mais `45` e `latest`. A tag 
 
 Detalhes do desenho:
 
-- **Uma variante por job** (`strategy.matrix`). O runner do GitHub já precisa de limpeza para caber **uma** imagem de ~11 GB; as duas no mesmo job estouram o disco. Em jobs separados também constroem em paralelo.
-- **As duas variantes são construídas, verificadas e publicadas.** A NVIDIA passou a publicar depois que o ciclo de publicar, instalar e atualizar foi validado na padrão (seção 35.2); são ~5 GB por versão, e em repositório público não há cota de registry. Ela compartilha a árvore `files/` inteira com a padrão, então o que pode quebrar só nela vem da base — a imagem sair do ar, mudar de nome, deixar de trazer um pacote.
+- **Um job de build só.** Até 2026-12 havia uma matriz com a variante NVIDIA em job próprio, porque as duas imagens juntas não cabiam no disco do runner; com a variante descontinuada (seção 24), a matriz saiu.
 - **`schedule` semanal, e não diário** (ligado em 2026-09-25, com o notebook instalado e recebendo atualização). As tags da base expiram em 4 semanas; a retenção guarda ~6 publicações, o que dá 6 semanas de histórico, contra 6 dias num cron diário; e cada publicação é um download na máquina. Os Flatpaks, que têm o navegador, se atualizam sozinhos todo dia. O horário, 03:00 em Brasília, deixa a meia hora de build terminar antes das 04:00, quando o `rpm-ostreed-automatic` prepara a versão nova para o próximo boot. O GitHub desliga workflows agendados depois de 60 dias sem atividade no repositório, com aviso por e-mail.
 - **Uma publicação não é cancelada por um push.** O evento faz parte do grupo de `concurrency`, e só push e pull request cancelam o anterior: um push no meio de uma publicação a interromperia entre o push da imagem e a assinatura.
 - **Assina com cosign** quando o secret `SIGNING_SECRET` existe.
@@ -1780,7 +1738,7 @@ Detalhes do desenho:
 - **Ferramenta instalada depois da limpeza de disco.** O job de build apaga o `$AGENT_TOOLSDIRECTORY` para caber a imagem, e é justamente ali que a action do `just` guarda o binário. Instalado antes, o `PATH` apontava para um diretório que deixava de existir, e o passo do rechunk morria com `just: command not found` depois de nove minutos de build. Um `just --version` logo após a instalação transforma isso em falha de um segundo.
 - **O `just` tem versão fixada** (1.57.0), a mesma da máquina: o formatador muda de uma versão para outra, e o `just --fmt --check` passava na máquina e falhava no CI, que instalava a mais recente. A action é a que o image-template do Universal Blue usa (`extractions/setup-just`), fixada por commit.
 - **O lint roda com `ARKMOS_LINT_CONTAINER=1`**: o runner traz shellcheck 0.9.0, contra a 0.11.0 fixada no projeto, e versões diferentes acusam coisas diferentes (seção 29).
-- **Espaço em disco.** O runner vem com pouco espaço livre: a variante padrão passa de 8 GB por causa dos codecs da base, e a NVIDIA de 11 GB. O job apaga `/usr/share/dotnet`, `/usr/local/lib/android`, `/opt/ghc`, `/usr/local/share/boost` e o `$AGENT_TOOLSDIRECTORY` antes de construir.
+- **Espaço em disco.** O runner vem com pouco espaço livre: a imagem passa de 8 GB por causa dos codecs da base. O job apaga `/usr/share/dotnet`, `/usr/local/lib/android`, `/opt/ghc`, `/usr/local/share/boost` e o `$AGENT_TOOLSDIRECTORY` antes de construir.
 - **O número da versão não é a rede de segurança.** O esquema `45.AAAAMMDD.N` segue Fedora e Universal Blue; quem desfaz uma versão ruim é o `bootc rollback`.
 
 O digest assinado, o login do cosign e o formato da assinatura só apareceram ao publicar de verdade, porque é o único trecho que um push comum não executa.
@@ -1793,7 +1751,7 @@ O digest assinado, o login do cosign e o formato da assinatura só apareceram ao
 
 ### Por que o repositório é público
 
-Não é só preferência: é o que torna este workflow viável. Em conta gratuita do GitHub, repositório privado tem **500 MB** de cota no GitHub Packages, e as imagens ocupam cerca de 4 GB (padrão) e 5 GB (NVIDIA) comprimidas — a primeira publicação estouraria a cota por uma ordem de grandeza. Repositório público tem Actions ilimitado e registry sem cota.
+Não é só preferência: é o que torna este workflow viável. Em conta gratuita do GitHub, repositório privado tem **500 MB** de cota no GitHub Packages, e a imagem ocupa cerca de 4 GB comprimida — a primeira publicação estouraria a cota por uma ordem de grandeza. Repositório público tem Actions ilimitado e registry sem cota.
 
 O projeto já era construído com essa hipótese: nada pessoal é declarado na imagem, e a conta nasce no primeiro boot (seção 12.4).
 
@@ -1875,7 +1833,7 @@ Publicar a imagem é **redistribuir** software de terceiros. O repositório é o
 
 ### O levantamento
 
-As licenças de todos os pacotes da variante padrão, por frequência:
+As licenças de todos os pacotes da imagem, por frequência:
 
 ```text
 195  GPL-2.0-or-later        56  BSD-3-Clause
@@ -1888,7 +1846,7 @@ Todas permitem redistribuição. Dois grupos merecem nota:
 
 **21 pacotes de firmware** sob `LicenseRef-Callaway-Redistributable-no-modification-permitted` (`linux-firmware`, `iwlwifi-*`, `intel-gpu-firmware`, `amd-*`, `atheros-firmware`…). Redistribuição é permitida; modificação, não — e nada aqui os modifica. São os mesmos que qualquer distribuição Linux redistribui.
 
-**O driver NVIDIA**, na variante correspondente: `nvidia-driver` e `kmod-nvidia` são "NVIDIA License", proprietária. **Decisão: publicar a variante**, porque a licença permite e as condições dela são cumpridas.
+**O driver NVIDIA**, enquanto existiu a variante `arkmos-nvidia` (até 2026-12, seção 24): `nvidia-driver` e `kmod-nvidia` são "NVIDIA License", proprietária. **Decisão de então: publicar a variante**, porque a licença permite e as condições dela eram cumpridas. Fica registrada para o caso de a variante voltar.
 
 O texto que está dentro da imagem (`/usr/share/licenses/nvidia-driver/LICENSE`) concede, em 1.1(d):
 
@@ -1990,7 +1948,7 @@ A linha do meio é o preço de entrada, e cobra uma vez: a primeira publicação
 
 Quatro detalhes que o caminho ensinou:
 
-- **Os labels não sobrevivem sozinhos.** O `build-chunked-oci` monta uma imagem nova a partir do sistema de arquivos e não herda a configuração: dos 16 labels sobravam 3, e com eles iam a variante (que o `just check` lê) e a versão (que o `bootc status` mostra). A receita os repassa um a um, lidos da imagem de origem, então um label novo no Containerfile viaja sem ninguém editar o `Justfile`. A receita do image-template não faz isso, e por isso não serviu como está.
+- **Os labels não sobrevivem sozinhos.** O `build-chunked-oci` monta uma imagem nova a partir do sistema de arquivos e não herda a configuração: dos 16 labels sobravam 3, e com eles ia a versão (que o `bootc status` mostra). A receita os repassa um a um, lidos da imagem de origem, então um label novo no Containerfile viaja sem ninguém editar o `Justfile`. A receita do image-template não faz isso, e por isso não serviu como está.
 - **O `--from` não substitui o `--rootfs` aqui.** Ele espera a imagem no storage do próprio container, e o nosso está montado do host; a sintaxe de storage explícita, que o `--output` aceita, ele recusa. Ficaram perdidos `ENV` e `CMD`, que nesta imagem são o `PATH` padrão e `/usr/bin/bash` — os dois só afetam `podman run`, e o podman injeta o mesmo `PATH` quando não há nenhum.
 - **`--previous-build` entra condicionado.** Ele mantém o plano de camadas da publicação anterior, e só faz sentido quando a imagem publicada já é reorganizada. Quem diz isso é a **contagem de camadas**, e não o label `ostree.final-diffid`: esse label vem da base do Universal Blue e é herdado por toda imagem derivada, então está presente também numa publicação de 288 camadas — o CI anunciou "plano herdado" para uma imagem que não tinha plano nenhum antes de o critério ser trocado.
 - **O nome curto grava no lugar errado.** `podman build --tag arkmos:latest` cria `localhost/arkmos:latest`; o transporte `containers-storage` normaliza o mesmo nome curto para `docker.io/library/arkmos:latest`. Com o nome sem qualificação, o `rpm-ostree` gravava uma imagem nova sob o Docker Hub, imprimia `Pushed digest`, saía com zero — e a tag do build continuava apontando para a imagem de 289 camadas. O CI ficou verde duas vezes tendo verificado a imagem **não** reorganizada. A receita qualifica o alvo com `localhost/` quando ele vem sem registry, lê o driver do `podman info` em vez de fixar `overlay`, e no fim confere a contagem de camadas: mais de 128 na tag depois do rechunk é erro, não aviso.
@@ -2003,8 +1961,7 @@ A verificação roda **depois** do rechunk, de propósito: o que o `just check` 
 
 ```bash
 just build                  # localhost/arkmos:dev
-just variant=nvidia build   # localhost/arkmos-nvidia:dev
-just check-all              # constrói e verifica as duas
+just check                  # verificações sobre a imagem construída
 just logo                   # logo do README, a partir da arte do boot
 ```
 
@@ -2019,7 +1976,6 @@ Por baixo:
 ```bash
 podman build \
     --build-arg BASE_IMAGE=... \
-    --build-arg ARKMOS_VARIANT=... \
     --build-arg ARKMOS_VERSION=... \
     --build-arg ARKMOS_COMMIT=... \
     -t localhost/arkmos:dev .
@@ -2069,7 +2025,7 @@ O `just lint` não exige shellcheck, shfmt nem actionlint instalados: cada recei
 ### Três fluxos, e o que cada um exige
 
 - **gerar mídia de instalação** — `just iso`. Não constrói nada: baixa a imagem publicada do GHCR e monta a ISO. Precisa de ~20 GB livres e de uns 15 minutos. É o caminho para instalar numa máquina nova sem passar por build;
-- **desenvolver** — `just build` e `just check`, ou `just check-all` para as duas variantes. O primeiro build baixa a base do Universal Blue (~3 GB) e leva uns dez minutos; os seguintes aproveitam o cache (seção 29);
+- **desenvolver** — `just build` e `just check`. O primeiro build baixa a base do Universal Blue (~3 GB) e leva uns dez minutos; os seguintes aproveitam o cache (seção 29);
 - **ensaiar a instalação** — `just run-iso` para o disco vazio com a ISO, ou o virt-manager com UEFI, Video Virtio com 3D e Display Spice com OpenGL (seção 30).
 
 ### Este documento é o ponto de retomada
@@ -2099,8 +2055,6 @@ O padrão do `virtio-vga-gl` é 1280x800, e nessa janela o assistente do primeir
 O `grab-on-hover` captura o teclado quando o ponteiro está sobre a janela. Sem ele, atalhos com Super/Mod são interpretados pelo compositor do **host** e nunca chegam na VM, o que torna impossível testar os binds do Niri. `Ctrl+Alt+G` libera e recaptura a qualquer momento.
 
 UEFI via `pflash`, não `-bios`: o firmware precisa de uma cópia **gravável** das variáveis EFI para guardar a entrada de boot que o bootc instala. As variáveis são descartadas ao gerar um disco novo — reaproveitá-las faz o firmware tentar uma entrada que não existe mais, e o sintoma é a VM não dar boot, indistinguível de imagem quebrada.
-
-Cada variante tem seu próprio diretório de saída (`output/`, `output-nvidia/`).
 
 **Para ensaiar a instalação pela ISO**, e não o sistema já instalado:
 
@@ -2169,7 +2123,7 @@ O builder gera um kickstart próprio, e o README descreve o tipo `anaconda-iso` 
 
 O segundo motivo é a assinatura. O `%post` dele aponta a deployment para o registry com `bootc switch --mutate-in-place --transport registry <imagem>`, **sem** `--enforce-container-sigpolicy` — e sem essa flag nenhum `bootc upgrade` posterior verifica assinatura (seção 28.3). Como o `--mutate-in-place` só grava a origin, a flag não custa download nenhum: é uma palavra no lugar certo.
 
-Daí o `iso-config.toml`, versionado, que passa o kickstart inteiro. Ele não usa o `config.toml`, que descreve a mídia de **teste** (console serial, sshd ligado, disco de 40 GiB): numa instalação real quem particiona é o Anaconda, e ligar o sshd sem ninguém pedir seria o oposto do que a seção 22 decidiu. A imagem aparece como `@IMAGEM@`, que a receita `just iso` troca pela referência que está sendo instalada — é o que faz a variante NVIDIA gerar mídia que aponta para a imagem dela:
+Daí o `iso-config.toml`, versionado, que passa o kickstart inteiro. Ele não usa o `config.toml`, que descreve a mídia de **teste** (console serial, sshd ligado, disco de 40 GiB): numa instalação real quem particiona é o Anaconda, e ligar o sshd sem ninguém pedir seria o oposto do que a seção 22 decidiu. A imagem aparece como `@IMAGEM@`, que a receita `just iso` troca pela referência que está sendo instalada:
 
 ```text
 rootpw --lock / lang pt_BR.UTF-8 / keyboard br / timezone America/Sao_Paulo
@@ -2266,11 +2220,10 @@ O menu vem do pacote `ublue-os-just`, e o justfile dele termina com
 import? "/usr/share/ublue-os/just/60-custom.just"
 ```
 
-A interrogação quer dizer opcional: é o gancho que o Universal Blue deixa para a imagem derivada acrescentar receitas sem tocar no justfile do pacote. As três do Arkmos entram por ali (`files/usr/share/ublue-os/just/60-custom.just`):
+A interrogação quer dizer opcional: é o gancho que o Universal Blue deixa para a imagem derivada acrescentar receitas sem tocar no justfile do pacote. As do Arkmos entram por ali (`files/usr/share/ublue-os/just/60-custom.just`):
 
 | Receita | O que faz |
 | --- | --- |
-| `ujust arkmos-variant base\|nvidia` | o `bootc switch` para a variante irmã, com a flag de assinatura. A imagem sai da própria deployment, então quem instalou de outro registry continua trocando dentro dele; imagem local é recusada com a instrução do switch. |
 | `ujust arkmos-apply-defaults` | copia o `/etc/skel` para a conta, com `cp -rn` — nunca sobrescreve o que a pessoa editou. É a resposta ao caso do rebase e ao "atualizei a imagem e meu home continuou com o padrão antigo" (seção 30). |
 | `ujust arkmos-diag` | o `arkmos-diag` que já existia, agora visível no menu. |
 
@@ -2278,7 +2231,7 @@ E quatro receitas do Universal Blue **saem** do menu, pelo `build_files/trim-uju
 
 ```text
 toggle-nvk             faz rebase para '<imagem>-nvidia-open', que aqui não
-                       existe: as variantes são 'arkmos' e 'arkmos-nvidia'
+                       existe
 install-resolve        DaVinci Resolve num Distrobox dedicado
 configure-broadcom-wl  Wi-Fi Broadcom
 setup-distrobox-app    containers de aplicativo do Bluefin
@@ -2288,14 +2241,14 @@ O recorte é dentro dos arquivos, e não apagando cada um: os `.just` do pacote 
 
 O que fica é o que serve aqui, com destaque para três:
 
-- `ujust bios` reinicia direto na UEFI — é onde a dGPU é ligada e desligada nesta máquina (seção 24);
+- `ujust bios` reinicia direto na UEFI;
 - `ujust check-local-overrides` faz diff do `/etc` contra o `/usr/etc` da imagem: é o comando que mostra o que ficou congelado localmente contra as atualizações (seção 11);
 - `ujust setup-luks-tpm-unlock` destrava o disco cifrado pelo TPM, se a instalação pela ISO for com cifragem.
 
 Duas ressalvas sobre receitas que ficaram, porque o comportamento não é óbvio pelo nome:
 
 - `ujust clean-system` roda `podman image prune -af`: remove **toda** imagem sem container associado, o que inclui as do Laravel Sail se nenhum container estiver criado naquele momento. Não toca em containers nem volumes, então o custo é re-download;
-- `ujust enroll-secure-boot-key` só importa com Secure Boot ligado e a variante NVIDIA; a senha `universalblue` que ele pede é legítima, porque os akmods vêm assinados pelo Universal Blue (seção 5).
+- `ujust enroll-secure-boot-key` só importaria com Secure Boot ligado e um módulo de kernel de fora do Fedora, o que esta imagem não tem desde que a variante NVIDIA saiu (seção 24); a senha `universalblue` que ele pede é a da chave do Universal Blue.
 
 ---
 
@@ -2313,7 +2266,6 @@ O que **não** entra no repositório:
 *.log
 result/
 output/
-output-nvidia/
 ```
 
 Decisões arquiteturais devem vir acompanhadas de justificativa — no commit quando é pontual, neste documento quando muda o desenho.
@@ -2358,7 +2310,6 @@ arkmos/
     │   ├── locale.conf
     │   ├── vconsole.conf
     │   ├── niri/config.kdl
-    │   ├── nvidia/…
     │   ├── plymouth/plymouthd.conf
     │   ├── profile.d/mise.sh      ativação do mise no bash
     │   ├── skel/                  defaults de VS Code, Noctalia e btop; ~/.zshrc vazio
@@ -2517,7 +2468,7 @@ Versão:
 0.10.0
 ```
 
-## 35.1 Validado em container (`just check-all`, as duas variantes)
+## 35.1 Validado em container (`just check`)
 
 ```text
 bootc container lint
@@ -2527,7 +2478,7 @@ conta do greeter, display-manager, sessão do Niri, niri validate
 tmpfiles.d resolvendo usuários e grupos
 pacotes do Arkmos e componentes herdados da base
 ausência de podman-docker
-pilha NVIDIA presente/ausente conforme a variante
+ausência da pilha NVIDIA
 zsh funcionando sem rede
 tema do Plymouth e conteúdo do initramfs (tema, ostree, ABNT2, /root)
 wallpaper padrão e config do Noctalia semeados, sem avisos do validador
@@ -2698,7 +2649,6 @@ Remoção de Flatpak retirado da lista: não precisa de ensaio. O `flatpak prein
 ```text
 ISO com a correção do fstab e da compressão no %post (seção 6): o kickstart
   foi conferido fora do Anaconda, mas a instalação não foi ensaiada
-a variante NVIDIA no hardware, com a dGPU ligada
 cadastro de uma impressora de verdade
 travamento antes do assistente no primeiro boot em VM — visto uma vez em
   2026-09-15, com a janela GTK/GL; não reproduzido no boot seguinte
@@ -2713,16 +2663,12 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 1. Se o travamento antes do assistente voltar num primeiro boot em VM, abrir **View → serial0** antes de fechar a janela (seção 30).
 2. Gerar uma ISO nova e ensaiar em VM a correção do fstab e da compressão: depois de instalar, `findmnt -M /sysroot` com `compress=zstd:1` e `systemctl --failed` vazio.
 
-## Médio prazo
-
-3. Validar a variante NVIDIA no hardware: `ujust arkmos-variant nvidia` com a dGPU ligada na BIOS.
-
 ## Longo prazo
 
-4. Snapshots do `/var/home` e backup para fora da máquina — o rollback do sistema já vem do bootc (seção 6).
-5. Documentar recuperação.
-6. Revisar a política de atualização depois de um mês de uso real — hoje é o encenado automático herdado da base, documentado e verificado (seção 31.1).
-7. Estabilizar a versão 1.0.0.
+3. Snapshots do `/var/home` e backup para fora da máquina — o rollback do sistema já vem do bootc (seção 6).
+4. Documentar recuperação.
+5. Revisar a política de atualização depois de um mês de uso real — hoje é o encenado automático herdado da base, documentado e verificado (seção 31.1).
+6. Estabilizar a versão 1.0.0.
 
 ---
 
@@ -2751,7 +2697,7 @@ O Arkmos somente deve ser considerado `1.0.0` quando:
 
 ```text
 Universal Blue como base        akmods NVIDIA assinados prontos (seção 5)
-Duas variantes de imagem        dGPU alternável pela BIOS (seção 24)
+Uma imagem, sem NVIDIA          variante descontinuada em 2026-12 (seção 24)
 Fedora bootc                    sistema como imagem, atualizável e reversível
 Btrfs                           snapshots do /var, que o bootc não cobre
 Niri                            compositor

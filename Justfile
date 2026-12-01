@@ -1,22 +1,13 @@
 # Arkmos — tarefas de build e teste. 'just' lista todas.
-#
-# 'variant' vale para qualquer tarefa, com diretório de saída próprio:
-#   just build                  →  localhost/arkmos:dev
-#   just variant=nvidia build   →  localhost/arkmos-nvidia:dev
 
-variant := ""
-
-base := if variant == "nvidia" { "ghcr.io/ublue-os/base-nvidia:45" } else { "ghcr.io/ublue-os/base-main:45" }
-
-suffix := if variant == "nvidia" { "-nvidia" } else { "" }
-
-image := "localhost/arkmos" + suffix
-outdir := "output" + suffix
+base := "ghcr.io/ublue-os/base-main:45"
+image := "localhost/arkmos"
+outdir := "output"
 tag := "dev"
 builder := "quay.io/centos-bootc/bootc-image-builder:latest"
 
 # Origem da mídia de instalação ('iso'); build e verificações usam a local.
-publicado := "ghcr.io/alexrogaleski/arkmos" + suffix + ":45"
+publicado := "ghcr.io/alexrogaleski/arkmos:45"
 
 default:
     @just --list
@@ -25,7 +16,6 @@ default:
 build:
     podman build \
         --build-arg BASE_IMAGE="{{ base }}" \
-        --build-arg ARKMOS_VARIANT="{{ if variant == "" { "base" } else { variant } }}" \
         --build-arg ARKMOS_VERSION="dev" \
         --build-arg ARKMOS_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
         -t {{ image }}:{{ tag }} .
@@ -34,14 +24,6 @@ build:
 [doc("Roda as verificações sobre a imagem construída")]
 check:
     ./tests/check-image.sh {{ image }}:{{ tag }}
-
-# Antes de um commit que mexa no Containerfile ou em files/.
-[doc("Constrói e verifica as duas variantes")]
-check-all:
-    just build
-    just check
-    just variant=nvidia build
-    just variant=nvidia check
 
 # Precisa de rede, por isso fora do 'check': um id que o Flathub pôs em fim de
 # vida é trocado pelo flatpak sem aviso (PROJECT.md §25).
@@ -94,7 +76,6 @@ iso origem=publicado:
     command -v 7z >/dev/null || { echo "precisa do 7z (p7zip) para conferir a ISO no fim"; exit 1; }
     mkdir -p {{ outdir }}
 
-    # Só a referência da imagem muda, para cada variante apontar para a sua.
     config={{ outdir }}/iso-config.gerado.toml
     sed 's|@IMAGEM@|{{ origem }}|g' iso-config.toml > "$config"
 
@@ -155,7 +136,7 @@ iso origem=publicado:
 run-vm:
     #!/usr/bin/env bash
     set -euo pipefail
-    test -f {{ outdir }}/qcow2/disk.qcow2 || { echo "Rode 'just{{ if variant == "" { "" } else { " variant=" + variant } }} vm' antes."; exit 1; }
+    test -f {{ outdir }}/qcow2/disk.qcow2 || { echo "Rode 'just vm' antes."; exit 1; }
     if [ ! -f {{ outdir }}/OVMF_VARS.fd ]; then
         cp /usr/share/edk2/ovmf/OVMF_VARS.fd {{ outdir }}/OVMF_VARS.fd
         chmod u+w {{ outdir }}/OVMF_VARS.fd
@@ -179,7 +160,7 @@ run-iso tamanho="60G":
     #!/usr/bin/env bash
     set -euo pipefail
     iso={{ outdir }}/bootiso/install.iso
-    test -f "$iso" || { echo "Rode 'just{{ if variant == "" { "" } else { " variant=" + variant } }} iso' antes."; exit 1; }
+    test -f "$iso" || { echo "Rode 'just iso' antes."; exit 1; }
 
     disco={{ outdir }}/iso-test/disk.qcow2
     mkdir -p "$(dirname "$disco")"
@@ -238,9 +219,9 @@ logo:
         -e ARTWORK_LOGO=/out/logo.png \
         {{ image }}:{{ tag }} bash /render.sh
 
-[doc("Remove os diretórios de saída das duas variantes")]
+[doc("Remove o diretório de saída")]
 clean:
-    rm -rf output output-nvidia
+    rm -rf output
 
 # Lint e formatação nas convenções do Universal Blue (PROJECT.md §29). Binário
 # local quando existe, senão container com versão fixada; o CI força o

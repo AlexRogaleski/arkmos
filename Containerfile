@@ -1,13 +1,7 @@
 # ---------------------------------------------------------------------------
 # Base
 #
-# Duas variantes; a única diferença é a imagem base (ver PROJECT.md §5.2):
-#
-#   arkmos          ghcr.io/ublue-os/base-main:45     (padrão)
-#   arkmos-nvidia   ghcr.io/ublue-os/base-nvidia:45   driver NVIDIA assinado
-#
-# ARG antes do FROM não é visível depois dele: a variante viaja separada, no
-# ARKMOS_VARIANT do fim do arquivo.
+# ghcr.io/ublue-os/base-main:45, sem a pilha NVIDIA (ver PROJECT.md §5.2).
 # ---------------------------------------------------------------------------
 ARG BASE_IMAGE="ghcr.io/ublue-os/base-main:45"
 
@@ -277,15 +271,15 @@ RUN dconf update
 
 # Verificação de assinatura da própria imagem (§28.3), só com a chave pública
 # em files/etc/pki/containers/arkmos.pub. A entrada é INSERIDA na política da
-# base, e cobre os dois repositórios do Arkmos, não o namespace da conta.
+# base, e cobre o repositório do Arkmos, não o namespace da conta.
 RUN if [ -f /etc/pki/containers/arkmos.pub ]; then \
         python3 -c 'import json, sys; \
 p = "/etc/containers/policy.json"; \
 d = json.load(open(p)); \
 regra = [{"type": "sigstoreSigned", "keyPath": "/etc/pki/containers/arkmos.pub", "signedIdentity": {"type": "matchRepository"}}]; \
-d["transports"]["docker"].update({f"{sys.argv[1]}/arkmos": regra, f"{sys.argv[1]}/arkmos-nvidia": regra}); \
+d["transports"]["docker"][f"{sys.argv[1]}/arkmos"] = regra; \
 json.dump(d, open(p, "w"), indent=4)' "$ARKMOS_REGISTRY" \
-        && echo "verificação de assinatura ativada para $ARKMOS_REGISTRY/arkmos{,-nvidia}"; \
+        && echo "verificação de assinatura ativada para $ARKMOS_REGISTRY/arkmos"; \
     else \
         echo "sem chave pública: a imagem não verificará a própria assinatura"; \
         rm -f /etc/containers/registries.d/arkmos.yaml; \
@@ -309,14 +303,6 @@ RUN chmod 0755 /usr/libexec/arkmos-firstboot /usr/libexec/arkmos-greeter \
     && systemctl enable docker.service \
     && systemctl enable greetd.service \
     && systemctl --global mask grub-boot-success.timer grub-boot-success.service
-
-# A variante sem NVIDIA remove a configuração do driver, decidindo pelo que a
-# base entregou e não por build-arg (§24.2).
-RUN if [ ! -e /usr/lib/systemd/system/nvidia-cdi-refresh.service ]; then \
-        echo "variante sem NVIDIA: removendo configuração específica do driver"; \
-        rm -rf /usr/lib/systemd/system/nvidia-cdi-refresh.service.d \
-               /etc/nvidia; \
-    fi
 
 # Splash de boot e wallpaper padrão, gerados no build (§27.2). Depois do
 # COPY files/, que traz o tema do Plymouth.
@@ -352,29 +338,26 @@ RUN rm -rf /var/cache/libdnf5 /var/cache/dnf /var/lib/dnf \
 # não invalidar o cache das camadas de pacotes (§29).
 ARG ARKMOS_VERSION="dev"
 ARG ARKMOS_COMMIT="unknown"
-ARG ARKMOS_VARIANT="base"
 
 LABEL org.opencontainers.image.title="Arkmos"
 LABEL org.opencontainers.image.description="Estação de trabalho pessoal baseada em Fedora bootc"
 LABEL org.opencontainers.image.source="https://github.com/AlexRogaleski/arkmos"
 LABEL org.opencontainers.image.version="${ARKMOS_VERSION}"
 LABEL org.opencontainers.image.revision="${ARKMOS_COMMIT}"
-LABEL org.arkmos.variant="${ARKMOS_VARIANT}"
 
 # Nome do sistema: é do PRETTY_NAME que saem o título da entrada de boot e o
 # que hostnamectl e fastfetch mostram. O ID continua 'fedora' — dnf, distrobox
 # e os scripts do Universal Blue o usam para saber onde estão (§27.5).
-RUN sufixo=""; [ "$ARKMOS_VARIANT" = nvidia ] && sufixo=" NVIDIA"; \
-    sed -i \
+RUN sed -i \
         -e 's|^NAME=.*|NAME="Arkmos"|' \
         -e "s|^VERSION=.*|VERSION=\"${ARKMOS_VERSION}\"|" \
-        -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"Arkmos${sufixo} ${ARKMOS_VERSION}\"|" \
+        -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"Arkmos ${ARKMOS_VERSION}\"|" \
         -e "s|^OSTREE_VERSION=.*|OSTREE_VERSION='${ARKMOS_VERSION}'|" \
         -e 's|^DEFAULT_HOSTNAME=.*|DEFAULT_HOSTNAME="arkmos"|' \
         -e 's|^HOME_URL=.*|HOME_URL="https://github.com/AlexRogaleski/arkmos"|' \
         -e 's|^BUG_REPORT_URL=.*|BUG_REPORT_URL="https://github.com/AlexRogaleski/arkmos/issues"|' \
         /usr/lib/os-release \
-    && grep -qx "PRETTY_NAME=\"Arkmos${sufixo} ${ARKMOS_VERSION}\"" /usr/lib/os-release \
+    && grep -qx "PRETTY_NAME=\"Arkmos ${ARKMOS_VERSION}\"" /usr/lib/os-release \
     && grep -qx 'ID=fedora' /usr/lib/os-release
 
 # Pega erros de /var, /opt e layout de kernel em tempo de build.
