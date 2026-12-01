@@ -15,11 +15,6 @@ set -uo pipefail
 IMAGE="${1:-localhost/arkmos:dev}"
 FAILED=0
 
-# A variante vem do label que o Containerfile grava, não do nome da imagem.
-VARIANT="$(podman inspect --format '{{index .Config.Labels "org.arkmos.variant"}}' \
-    "$IMAGE" 2>/dev/null)"
-VARIANT="${VARIANT:-desconhecida}"
-
 run() { podman run --rm "$IMAGE" "$@"; }
 
 # Lê um arquivo da camada da imagem, sem os bind-mounts que o podman injeta
@@ -110,7 +105,7 @@ firstboot_rebase() {
     '
 }
 
-echo "Verificando ${IMAGE} (variante: ${VARIANT})"
+echo "Verificando ${IMAGE}"
 echo
 
 # --- Estrutura da imagem ---------------------------------------------------
@@ -918,7 +913,7 @@ check "configuração do foot sem avisos" \
 check "menu do ujust recortado e com as receitas do Arkmos" \
     run sh -c '
         menu=$(JUST_JUSTFILE=/usr/share/ublue-os/justfile just --list)
-        for r in arkmos-diag arkmos-apply-defaults arkmos-variant; do
+        for r in arkmos-diag arkmos-apply-defaults; do
             echo "$menu" | grep -qE "^ *$r( |$)" \
                 || { echo "$r não está no menu"; exit 1; }
         done
@@ -995,39 +990,12 @@ check "Noctalia sobe como serviço, não pelo niri" \
 check "greetd é o display-manager" \
     run sh -c 'readlink /etc/systemd/system/display-manager.service | grep -q greetd'
 
-# --- Variante --------------------------------------------------------------
+# --- Sem NVIDIA ------------------------------------------------------------
 #
-# Um build-arg errado daria duas imagens iguais, e nada mais aqui notaria.
+# A base é a base-main; um BASE_IMAGE trocado traria o driver de volta.
 
-case "$VARIANT" in
-nvidia)
-    check "pilha NVIDIA presente" \
-        run rpm -q kmod-nvidia nvidia-driver nvidia-container-toolkit
-
-    check "drop-in do CDI aplicado" \
-        run test -e /usr/lib/systemd/system/nvidia-cdi-refresh.service.d/50-arkmos-gpu-presente.conf
-
-    check "perfil NVIDIA para compositores Wayland" \
-        run test -e /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
-    ;;
-base)
-    check "sem pilha NVIDIA" \
-        sh -c '! podman run --rm "'"$IMAGE"'" rpm -q kmod-nvidia >/dev/null 2>&1'
-
-    # Se sobrarem, a limpeza condicional do Containerfile deixou de rodar.
-    check "configuração do driver removida" \
-        run sh -c '
-                for p in /usr/lib/systemd/system/nvidia-cdi-refresh.service.d /etc/nvidia; do
-                    [ ! -e "$p" ] || { echo "$p ficou na imagem"; exit 1; }
-                done
-            '
-    ;;
-*)
-    echo "  AVISO: imagem sem label org.arkmos.variant; verificações"
-    echo "         específicas de variante não foram executadas."
-    FAILED=1
-    ;;
-esac
+check "sem pilha NVIDIA" \
+    sh -c '! podman run --rm "'"$IMAGE"'" rpm -q kmod-nvidia >/dev/null 2>&1'
 
 # --- Terminal --------------------------------------------------------------
 

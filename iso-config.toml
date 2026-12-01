@@ -9,8 +9,7 @@
 #   - o builder inclui um osbuild-base.ks com um %post próprio, e o 'bootc
 #     switch' deste arquivo tem de ser o último, porque é ele que exige a
 #     assinatura. A receita 'iso' confere isso na ISO pronta.
-#   - @IMAGEM@ é trocado pela receita 'iso' pela imagem instalada (padrão ou
-#     NVIDIA).
+#   - @IMAGEM@ é trocado pela receita 'iso' pela imagem instalada.
 #
 # O %post devolve o /etc que o módulo de localização reescreve (§35.2.2) e leva
 # a compressão do fstab para o rootflags (§6).

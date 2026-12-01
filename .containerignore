@@ -5,7 +5,6 @@
 # mantê-los fora do contexto deixa o build mais leve e, principalmente, torna
 # impossível um COPY futuro arrastá-los por descuido.
 output/
-output-nvidia/
 *.qcow2
 *.raw
 *.iso

@@ -1,8 +1,7 @@
 # Atalhos.
 #
-# Cada bloco é guardado por '$+commands[...]': a configuração é a mesma nas
-# duas variantes da imagem e precisa continuar carregando limpa se algum
-# desses pacotes sair da lista.
+# Cada bloco é guardado por '$+commands[...]': a configuração precisa
+# continuar carregando limpa se algum desses pacotes sair da lista.
 
 # --- Listagem --------------------------------------------------------------
 

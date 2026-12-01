@@ -6,9 +6,7 @@
 # para fora do Arkmos ou para hardware que ele não tem:
 #
 #   toggle-nvk             faz rebase para '<imagem>-nvidia-open', que no
-#                          Arkmos não existe: as variantes são 'arkmos' e
-#                          'arkmos-nvidia'. Quem troca de variante aqui é o
-#                          'ujust arkmos-variant'.
+#                          Arkmos não existe.
 #   install-resolve        DaVinci Resolve num Distrobox dedicado
 #   configure-broadcom-wl  Wi-Fi Broadcom
 #   setup-distrobox-app    containers de aplicativo do Bluefin (brew e afins)

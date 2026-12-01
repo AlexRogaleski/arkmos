@@ -6,7 +6,7 @@ Estação de trabalho Linux pessoal definida como imagem [Fedora bootc](https://
 
 O objetivo não é publicar uma distribuição. É que a configuração da máquina seja o patrimônio, e não a instalação — o hardware pode mudar, a instalação pode ser destruída, e a imagem é reconstruída a partir do Git.
 
-> **Em desenvolvimento.** As imagens são publicadas e assinadas no GHCR, com instalação, atualização e rollback validados em máquina virtual, e a variante padrão instalada pela ISO no hardware de destino em 2026-09-24.
+> **Em desenvolvimento.** As imagens são publicadas e assinadas no GHCR, com instalação, atualização e rollback validados em máquina virtual, e instalada pela ISO no hardware de destino em 2026-09-24.
 > Arquitetura e o motivo de cada decisão: [PROJECT.md](PROJECT.md).
 
 ---
@@ -25,16 +25,9 @@ O objetivo não é publicar uma distribuição. É que a configuração da máqu
 
 Docker CE e VS Code estão **na imagem**, e não como `podman-docker` e Flatpak, por causa do [Laravel Sail](https://laravel.com/docs/sail): ele é dirigido inteiramente por `docker compose`, e no sandbox do Flatpak o terminal integrado não enxerga o docker do host.
 
-## Variantes
+## Imagem
 
-Duas imagens do mesmo sistema; a única diferença é a imagem base.
-
-| Imagem | Base | Para |
-| --- | --- | --- |
-| `ghcr.io/alexrogaleski/arkmos` | `ublue-os/base-main:45` | padrão |
-| `ghcr.io/alexrogaleski/arkmos-nvidia` | `ublue-os/base-nvidia:45` | máquinas com GPU NVIDIA em uso — driver com módulos assinados |
-
-Na variante padrão não há driver NVIDIA nenhum: numa máquina cuja dGPU é ligada pela BIOS, é preciso trocar de variante. Trocar é `bootc switch` e reboot, não reinstalação.
+`ghcr.io/alexrogaleski/arkmos`, sobre `ublue-os/base-main:45`. Não há driver NVIDIA: a variante `arkmos-nvidia` foi descontinuada em 2026-12 e não recebe mais atualizações.
 
 ---
 
@@ -48,7 +41,6 @@ Requer `podman`, `just` e `7z` (`p7zip`), e uns 20 GB livres — o builder desco
 
 ```bash
 just iso                    # gera output/bootiso/install.iso (pede sudo)
-just variant=nvidia iso     # o mesmo, para a variante NVIDIA → output-nvidia/
 ```
 
 A receita confere o kickstart dentro da ISO antes de terminar — assinatura exigida no `bootc switch`, raiz em Btrfs comprimido, a imagem certa — e para com erro se algo faltar.
@@ -96,9 +88,6 @@ A flag faz toda atualização seguinte exigir a assinatura. A troca em si é ver
 sudo bootc upgrade                                         # baixa a versão nova para o próximo boot
 sudo bootc rollback                                        # volta para a deployment anterior
 sudo bootc status                                          # o que roda e o que está preparado
-
-sudo bootc switch --enforce-container-sigpolicy \
-    ghcr.io/alexrogaleski/arkmos-nvidia:45                 # troca de variante
 ```
 
 As imagens são assinadas com [cosign](https://github.com/sigstore/cosign), e o sistema **recusa** atualização que não venha com assinatura válida. As versões seguem o esquema por data do Fedora (`45.AAAAMMDD.N`), mais as tags `45` e `latest`.
@@ -116,7 +105,6 @@ just build                  # constrói localhost/arkmos:dev
 just check                  # verificações — as mesmas que o CI roda
 just vm                     # gera um disco para a VM (pede sudo)
 just run-vm                 # sobe a VM; ssh na porta 2222 do host
-just variant=nvidia build   # o mesmo, para a variante NVIDIA
 ```
 
 `just check` existe para pegar o que a imagem consegue esconder: o que constrói, passa no lint e só falharia no boot da máquina. Estrutura do repositório, testes em VM e o processo de publicação estão no [PROJECT.md](PROJECT.md).
