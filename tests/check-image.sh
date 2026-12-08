@@ -561,6 +561,18 @@ check "Flatpaks podem ler o tema da conta" \
             || { echo "o tmpfiles não copia o override para /var"; exit 1; }
     '
 
+# Sem o GNOME na lista o Chromium usa o basic_text, e o Claude pede login a
+# cada abertura (§10).
+check "Claude Desktop guarda o login no chaveiro" \
+    run sh -c '
+        f=/usr/share/arkmos/flatpak-overrides/com.anthropic.ClaudeDesktop
+        grep -qx "XDG_CURRENT_DESKTOP=niri:GNOME" "$f" \
+            || { echo "override sem XDG_CURRENT_DESKTOP=niri:GNOME"; exit 1; }
+        grep -q "^C /var/lib/flatpak/overrides/com.anthropic.ClaudeDesktop .* $f$" \
+            /usr/lib/tmpfiles.d/arkmos.conf \
+            || { echo "o tmpfiles não copia o override para /var"; exit 1; }
+    '
+
 # Sem ela os aplicativos libadwaita ficam no azul padrão.
 check "cor de destaque roxa no dconf" \
     run sh -c 'grep -q "purple" /etc/dconf/db/local && DCONF_PROFILE=user dconf read /org/gnome/desktop/interface/accent-color | grep -q purple'
