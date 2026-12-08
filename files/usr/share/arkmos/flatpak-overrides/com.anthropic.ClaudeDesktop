@@ -1,0 +1,4 @@
+# Arkmos — o Chromium não reconhece 'niri' e cai no cofre basic_text, em que o
+# Claude não guarda o login. Com GNOME na lista ele usa o chaveiro (§10).
+[Environment]
+XDG_CURRENT_DESKTOP=niri:GNOME
