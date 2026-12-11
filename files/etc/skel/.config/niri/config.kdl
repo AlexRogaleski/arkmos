@@ -1,5 +1,16 @@
 // A configuração do Arkmos vem da imagem (/etc/niri/config.kdl); este arquivo
-// só acrescenta por cima. Sem o include, o niri ignoraria a da imagem inteira:
-// é o que o tema do niri no Noctalia fazia ao criar este arquivo (PROJECT.md
-// §26.1). Ajustes próprios vão no ~/.config/niri/local.kdl.
+// só acrescenta por cima. Sem o include, o niri ignoraria a da imagem inteira.
+// Ajustes próprios vão no ~/.config/niri/local.kdl.
 include "/etc/niri/config.kdl"
+
+// O que a central de configurações do Dux grava: telas, atalhos, regras de
+// janela, teclado e mouse. Caminho relativo, porque ela não expande o '~'. O
+// colors.kdl fica fora: o anel de foco é o do Arkmos.
+include optional=true "dms/outputs.kdl"
+include optional=true "dms/binds.kdl"
+include optional=true "dms/layout.kdl"
+include optional=true "dms/alttab.kdl"
+include optional=true "dms/windowrules.kdl"
+include optional=true "dms/cursor.kdl"
+include optional=true "dms/input.kdl"
+include optional=true "dms/animations.kdl"

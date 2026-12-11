@@ -1,0 +1,10 @@
+{
+  "policy_version": 1,
+  "blocked_commands": [
+    "setup",
+    "greeter install",
+    "greeter enable",
+    "greeter uninstall"
+  ],
+  "message": "No Arkmos isto vem da imagem: o comando reescreveria o /etc e sairia do alcance das atualizações."
+}

@@ -1,0 +1,263 @@
+{
+  "%1 items": {
+    "%1 items": "%1 itens"
+  },
+  "%1 of %2": {
+    "%1 of %2": "%1 de %2"
+  },
+  "%1 selected": {
+    "%1 selected": "%1 selecionados"
+  },
+  "%1 × %2": {
+    "%1 × %2": "%1 × %2"
+  },
+  "%1, %2": {
+    "%1, %2": "%1, %2"
+  },
+  "1 item": {
+    "1 item": "1 item"
+  },
+  "1 selected": {
+    "1 selected": "1 selecionado"
+  },
+  "A file with this name already exists. Do you want to overwrite it?": {
+    "A file with this name already exists. Do you want to overwrite it?": "Já existe um arquivo com este nome. Quer substituí-lo?"
+  },
+  "A name cannot be empty or contain a slash": {
+    "A name cannot be empty or contain a slash": "O nome não pode ficar vazio nem conter barra"
+  },
+  "AM": {
+    "AM": "AM"
+  },
+  "Ascending": {
+    "Ascending": "Crescente"
+  },
+  "B": {
+    "B": "B"
+  },
+  "Backspace": {
+    "Backspace": "Backspace"
+  },
+  "Binary file": {
+    "Binary file": "Arquivo binário"
+  },
+  "Broken link": {
+    "Broken link": "Link quebrado"
+  },
+  "Choose icon": {
+    "Choose icon": "Escolher ícone"
+  },
+  "Clear the selection": {
+    "Clear the selection": "Limpar a seleção"
+  },
+  "Communication": {
+    "Communication": "Comunicação"
+  },
+  "Created": {
+    "Created": "Criado"
+  },
+  "Decrease": {
+    "Decrease": "Diminuir"
+  },
+  "Deleted": {
+    "Deleted": "Excluído"
+  },
+  "Descending": {
+    "Descending": "Decrescente"
+  },
+  "Dimensions": {
+    "Dimensions": "Dimensões"
+  },
+  "Drag to reorder": {
+    "Drag to reorder": "Arraste para reordenar"
+  },
+  "Enter": {
+    "Enter": "Enter"
+  },
+  "Enter filename...": {
+    "Enter filename...": "Digite o nome do arquivo..."
+  },
+  "File Already Exists": {
+    "File Already Exists": "O arquivo já existe"
+  },
+  "File System": {
+    "File System": "Sistema de arquivos"
+  },
+  "Files - %1": {
+    "Files - %1": "Arquivos - %1"
+  },
+  "Files are unavailable because the file service is not running": {
+    "Files are unavailable because the file service is not running": "Os arquivos não estão disponíveis porque o serviço de arquivos não está em execução"
+  },
+  "First %1 of %2": {
+    "First %1 of %2": "Primeiros %1 de %2"
+  },
+  "Folder name": {
+    "Folder name": "Nome da pasta"
+  },
+  "Forward": {
+    "Forward": "Avançar"
+  },
+  "Fun": {
+    "Fun": "Diversão"
+  },
+  "GB": {
+    "GB": "GB"
+  },
+  "Grid view": {
+    "Grid view": "Visualização em grade"
+  },
+  "Hide keyboard": {
+    "Hide keyboard": "Ocultar teclado"
+  },
+  "Hide password": {
+    "Hide password": "Ocultar senha"
+  },
+  "Hide preview": {
+    "Hide preview": "Ocultar visualização"
+  },
+  "Home": {
+    "Home": "Pasta pessoal"
+  },
+  "Hour": {
+    "Hour": "Hora"
+  },
+  "Increase": {
+    "Increase": "Aumentar"
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": "Ir para uma pasta já visitada"
+  },
+  "Last used": {
+    "Last used": "Último uso"
+  },
+  "List view": {
+    "List view": "Visualização em lista"
+  },
+  "MB": {
+    "MB": "MB"
+  },
+  "Minute": {
+    "Minute": "Minuto"
+  },
+  "Move to Trash": {
+    "Move to Trash": "Mover para a lixeira"
+  },
+  "Navigation": {
+    "Navigation": "Navegação"
+  },
+  "New folder": {
+    "New folder": "Nova pasta"
+  },
+  "No locations found": {
+    "No locations found": "Nenhum local encontrado"
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": "Não há nada neste local"
+  },
+  "Numbers": {
+    "Numbers": "Números"
+  },
+  "Original location": {
+    "Original location": "Local original"
+  },
+  "Overwrite": {
+    "Overwrite": "Substituir"
+  },
+  "Owner": {
+    "Owner": "Dono"
+  },
+  "PM": {
+    "PM": "PM"
+  },
+  "Permissions": {
+    "Permissions": "Permissões"
+  },
+  "Power Options": {
+    "Power Options": "Opções de energia"
+  },
+  "Quick Access": {
+    "Quick Access": "Acesso rápido"
+  },
+  "Review changes": {
+    "Review changes": "Revisar alterações"
+  },
+  "Saturation %1%, brightness %2%": {
+    "Saturation %1%, brightness %2%": "Saturação %1%, brilho %2%"
+  },
+  "Search for a location...": {
+    "Search for a location...": "Pesquisar um local..."
+  },
+  "Searching...": {
+    "Searching...": "Pesquisando..."
+  },
+  "Select time": {
+    "Select time": "Selecionar horário"
+  },
+  "Shift": {
+    "Shift": "Shift"
+  },
+  "Show hidden files": {
+    "Show hidden files": "Mostrar arquivos ocultos"
+  },
+  "Show password": {
+    "Show password": "Mostrar senha"
+  },
+  "Space": {
+    "Space": "Espaço"
+  },
+  "TB": {
+    "TB": "TB"
+  },
+  "This folder could not be opened": {
+    "This folder could not be opened": "Não foi possível abrir esta pasta"
+  },
+  "This folder is empty": {
+    "This folder is empty": "Esta pasta está vazia"
+  },
+  "This folder no longer exists": {
+    "This folder no longer exists": "Esta pasta não existe mais"
+  },
+  "This item already exists": {
+    "This item already exists": "Este item já existe"
+  },
+  "This item cannot be moved here directly": {
+    "This item cannot be moved here directly": "Este item não pode ser movido direto para cá"
+  },
+  "This item could not be handled": {
+    "This item could not be handled": "Não foi possível processar este item"
+  },
+  "This item is in use": {
+    "This item is in use": "Este item está em uso"
+  },
+  "This item no longer exists": {
+    "This item no longer exists": "Este item não existe mais"
+  },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": "Este tipo de local não é compatível"
+  },
+  "Today, %1": {
+    "Today, %1": "Hoje, %1"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": "Digite um caminho, ~ ou um endereço como sftp://host"
+  },
+  "Use this folder": {
+    "Use this folder": "Usar esta pasta"
+  },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": "Use ~ para a sua pasta pessoal ou digite o caminho completo"
+  },
+  "Yesterday, %1": {
+    "Yesterday, %1": "Ontem, %1"
+  },
+  "You do not have permission to do this": {
+    "You do not have permission to do this": "Você não tem permissão para fazer isto"
+  },
+  "You do not have permission to view this folder": {
+    "You do not have permission to view this folder": "Você não tem permissão para ver esta pasta"
+  },
+  "kB": {
+    "kB": "kB"
+  }
+}

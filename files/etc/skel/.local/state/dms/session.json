@@ -1,0 +1,12 @@
+{
+  "wallpaperPath": "/usr/share/backgrounds/arkmos/arkmos-default.webp",
+  "isLightMode": false,
+  "dockPins": {
+    "dock": [
+      "com.microsoft.VSCode",
+      "com.spotify.Client",
+      "com.anydesk.Anydesk",
+      "io.github.kolunmi.Bazaar"
+    ]
+  }
+}

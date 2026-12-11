@@ -5,46 +5,6 @@
 # ---------------------------------------------------------------------------
 ARG BASE_IMAGE="ghcr.io/ublue-os/base-main:45"
 
-# ---------------------------------------------------------------------------
-# Estágio de compilação: Noctalia Greeter (não empacotado no Fedora; §8.3)
-#
-# Fixado por commit, e não pela tag: tag pode ser movida.
-# v1.5.0 = 5a450b891067c1f0cd7157f4f1091aa0e3014780
-#
-# O '-march=native' que o meson do upstream força em release é trocado por
-# x86-64-v2: compilado no runner do GitHub, o binário morria de SIGILL ao
-# autenticar em outro CPU, e o login piscava e voltava. Ver §8.3.
-# ---------------------------------------------------------------------------
-FROM ${BASE_IMAGE} AS greeter-builder
-
-ARG NOCTALIA_GREETER_COMMIT="5a450b891067c1f0cd7157f4f1091aa0e3014780"
-
-RUN dnf -y --setopt=install_weak_deps=False install \
-        meson gcc-c++ git \
-        wayland-devel wayland-protocols-devel wlroots-devel \
-        libEGL-devel mesa-libGLES-devel \
-        freetype-devel fontconfig-devel \
-        cairo-devel pango-devel harfbuzz-devel \
-        libxkbcommon-devel glib2-devel \
-        tomlplusplus-devel json-devel stb_image_resize2-devel \
-        libwebp-devel librsvg2-devel libxml2-devel
-
-# fetch de um commit específico, sem clonar o histórico inteiro.
-RUN git init --quiet /tmp/greeter \
-    && git -C /tmp/greeter remote add origin \
-        https://github.com/noctalia-dev/noctalia-greeter.git \
-    && git -C /tmp/greeter fetch --quiet --depth=1 origin "${NOCTALIA_GREETER_COMMIT}" \
-    && git -C /tmp/greeter checkout --quiet FETCH_HEAD \
-    && cd /tmp/greeter \
-    && sed -i "s/'-march=native', '-mtune=native',/'-march=x86-64-v2', '-mtune=generic',/" meson.build \
-    && ! grep -q "march=native" meson.build \
-    && meson setup build --prefix=/usr --buildtype=release \
-    && grep -q -- "-march=x86-64-v2" build/compile_commands.json \
-    && ! grep -q -- "-march=native" build/compile_commands.json \
-    && meson compile -C build \
-    && DESTDIR=/tmp/greeter-root meson install -C build --no-rebuild \
-    && test -x /tmp/greeter-root/usr/bin/noctalia-greeter-session
-
 FROM ${BASE_IMAGE}
 
 # Onde as imagens são publicadas, para a política de assinatura. Em
@@ -95,10 +55,10 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         xdg-desktop-portal-gnome \
         gnome-keyring \
         gnome-keyring-pam \
-        mate-polkit \
         brightnessctl \
         playerctl \
         cliphist \
+        swappy \
         jetbrains-mono-fonts \
         google-noto-emoji-fonts \
         google-carlito-fonts \
@@ -134,11 +94,53 @@ RUN /tmp/build_files/install-upstream-bins.sh \
 COPY build_files/papirus-folders.sh /tmp/papirus-folders.sh
 RUN bash /tmp/papirus-folders.sh violet && rm -f /tmp/papirus-folders.sh
 
-# Noctalia v5, o shell do desktop (§8.2). Não usar a v4 ('noctalia-shell').
-# Ele não traz agente polkit: o mate-polkit acima continua necessário.
+# Login: greetd + greetd-selinux (a política; sem ela o SELinux barra). Antes
+# do Dux, para o pacote do greeter já achar o PAM dele.
 RUN dnf -y --setopt=install_weak_deps=False install \
-        noctalia \
+        greetd \
+        greetd-selinux \
+        tuigreet \
     && dnf clean all
+
+# Dux, o shell do desktop, com o gerenciador de arquivos, a agenda e a tela de
+# login (§8.2). Do COPR do projeto, com a versão fixada: a tradução depende
+# dela. Ele mesmo é o agente polkit. O pacote do greeter guarda uma cópia do
+# config.toml, que não serve aqui.
+#
+# O qt6-qtimageformats é o WebP do papel de parede; ffmpegthumbnailer e
+# poppler-utils, as miniaturas do Dux Files.
+RUN dnf -y --setopt=install_weak_deps=False \
+        --enablerepo=duxlabs-dms --enablerepo=duxlabs-dux-repo install \
+        dms-2.1.2 \
+        dms-cli-2.1.2 \
+        dux-greeter-2.1.2 \
+        dux-files-2.1.2 \
+        dux-calendar-2.1.2 \
+        dux-search-2.1.1 \
+        quickshell-0.3.2 \
+        matugen-4.2.0 \
+        qt6-qtmultimedia \
+        qt6-qtimageformats \
+        ffmpegthumbnailer \
+        poppler-utils \
+    && rm -f /etc/greetd/config.toml.backup-* \
+    && dnf clean all
+
+# A Google Sans Flex, fonte do Dux, para o resto do sistema: o pacote a deixa
+# onde só o shell enxerga.
+RUN mkdir -p /usr/share/fonts/google-sans-flex \
+    && cp /usr/share/quickshell/dms/DCommon/assets/fonts/google-sans-flex/* \
+        /usr/share/fonts/google-sans-flex/ \
+    && fc-cache -s
+
+# O Dux em português: ver o script.
+COPY build_files/dux-i18n/ /tmp/dux/dux-i18n/
+COPY build_files/install-dux-i18n.sh /tmp/dux/
+RUN bash /tmp/dux/install-dux-i18n.sh && rm -rf /tmp/dux
+
+# O estado do greeter com o rótulo que o pacote declara: sem ele, o SELinux
+# impede a tela de login de gravar.
+RUN matchpathcon -n /var/cache/dms-greeter/settings.json | grep -q ':cache_home_t:'
 
 # VS Code na imagem, não em Flatpak: o terminal dele precisa do docker do
 # host para o Laravel Sail (§17.1).
@@ -146,18 +148,14 @@ RUN dnf -y --setopt=install_weak_deps=False --enablerepo=code install \
         code \
     && dnf clean all
 
-# Nautilus e companhia na imagem, não em Flatpak: são integração com o
-# sistema — pendrive, MTP, SMB, lixeira, FileManager1 (§25.1). O seletor de
-# arquivos fica no backend gtk do portal, senão abriria o próprio Nautilus.
+# Arquivos: o que o Dux Files usa do sistema — pendrive, MTP, SMB, lixeira
+# (§25.1).
 RUN dnf -y --setopt=install_weak_deps=False install \
-        nautilus \
         xdg-user-dirs \
         gnome-disk-utility \
-        file-roller \
         gvfs-mtp \
         gvfs-smb \
         gvfs-fuse \
-        sushi \
         papers-thumbnailer \
     && dnf clean all
 
@@ -176,7 +174,7 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         /usr/share/system-config-printer/system-config-printer.py
 
 # Rede e sessão (§10, §22, §8.4): nm-connection-editor e nmtui (o
-# que o painel do Noctalia não configura, como o MAC por rede), gcr (agente
+# que o painel do Dux não configura, como o MAC por rede), gcr (agente
 # SSH), xdg-terminal-exec (sem ele o GLib não acha o foot para abrir programas
 # de terminal), e para monitores wl-mirror, wdisplays e zenity (a janela do
 # arkmos-display).
@@ -194,32 +192,6 @@ RUN dnf -y --setopt=install_weak_deps=False install \
 # falha de propósito quando o pacote vier corrigido, e aí o remendo sai.
 COPY build_files/patch-niri-session.sh /tmp/patch-niri-session.sh
 RUN bash /tmp/patch-niri-session.sh && rm -f /tmp/patch-niri-session.sh
-
-# Login: greetd + greetd-selinux (a política; sem ela o SELinux barra). No
-# Fedora a conta do greeter é 'greetd', não 'greeter' — ver
-# files/etc/greetd/config.toml.
-RUN dnf -y --setopt=install_weak_deps=False install \
-        greetd \
-        greetd-selinux \
-        tuigreet \
-    && dnf clean all
-
-# Noctalia Greeter, do estágio de compilação; 'wlroots' é a dependência de
-# runtime que falta na base. O tmpfiles.d do upstream usa o usuário 'greeter',
-# que no Fedora não existe: é descartado, e a entrada certa está em
-# /usr/lib/tmpfiles.d/arkmos.conf (§8.3).
-RUN dnf -y --setopt=install_weak_deps=False install \
-        wlroots \
-    && dnf clean all
-
-COPY --from=greeter-builder /tmp/greeter-root/ /
-RUN rm -f /usr/lib/tmpfiles.d/noctalia-greeter.conf
-
-# O estado do greeter com o rótulo SELinux do /var/lib/greetd. Sem regra, ele
-# fica var_lib_t, e o greeter (xdm_t) não consegue regravar o sync.toml — a
-# aparência do desktop deixa de chegar ao login (§8.3).
-RUN semanage fcontext -a -e /var/lib/greetd /var/lib/noctalia-greeter \
-    && matchpathcon -n /var/lib/noctalia-greeter/sync.toml | grep -qx 'system_u:object_r:xdm_var_lib_t:s0'
 
 # Docker CE de verdade, não podman-docker (§15). O grupo docker vem de
 # /usr/lib/sysusers.d/arkmos-docker.conf, com GID dinâmico.
@@ -253,13 +225,17 @@ RUN printf '\n%s\n%s\n' \
 
 # Tira do menu as entradas que não servem (§25). O build falha se um pacote
 # renomear o arquivo.
-RUN for f in foot-server footclient dev.noctalia.Noctalia; do \
+RUN for f in foot-server footclient swappy; do \
         sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' "/usr/share/applications/$f.desktop" \
         && grep -qx 'NoDisplay=true' "/usr/share/applications/$f.desktop" \
         || exit 1; \
     done \
-    && desktop-file-validate /usr/share/applications/arkmos-noctalia-settings.desktop \
-        /usr/share/applications/arkmos-network-connections.desktop \
+    && sed -i 's/^Exec=.*/Exec=swappy -f %f/' /usr/share/applications/swappy.desktop \
+    && sed -i '/^Name=Files$/a Name[pt_BR]=Arquivos\nComment[pt_BR]=Gerenciador de arquivos' \
+        /usr/share/applications/dev.duxlabs.files.desktop \
+    && sed -i '/^Name=Dux Calendar$/a Name[pt_BR]=Agenda\nComment[pt_BR]=Eventos, lembretes e agendas do Google' \
+        /usr/share/applications/dev.duxlabs.calendar.desktop \
+    && desktop-file-validate /usr/share/applications/arkmos-network-connections.desktop \
         /usr/share/applications/arkmos-display.desktop
 
 # Menu do ujust sem as receitas que não se aplicam aqui (§31.2).
@@ -287,7 +263,7 @@ json.dump(d, open(p, "w"), indent=4)' "$ARKMOS_REGISTRY" \
 
 # Serviços (§7, §22): sshd desligado (o 10-arkmos.preset impede que o preset
 # do Fedora o religue no primeiro boot), firewall na zona FedoraWorkstation,
-# agente SSH do gcr e Noctalia (§8.2) para todo usuário, e grub-boot-success
+# agente SSH do gcr e Dux (§8.2) para todo usuário, e grub-boot-success
 # mascarada — ela escreveria no /boot, que aqui é somente leitura. O getty@
 # volta a ser o autovt@, papel que o preset do Fedora deu ao kmscon.
 RUN chmod 0755 /usr/libexec/arkmos-firstboot /usr/libexec/arkmos-greeter \
@@ -298,7 +274,8 @@ RUN chmod 0755 /usr/libexec/arkmos-firstboot /usr/libexec/arkmos-greeter \
     && systemctl enable getty@.service \
     && systemctl disable sshd.service \
     && systemctl --global enable gcr-ssh-agent.socket \
-    && systemctl --global enable noctalia.service \
+    && systemctl --global enable dms.service dcal.service \
+    && systemctl --global add-wants graphical-session.target dsearch.service \
     && firewall-offline-cmd --set-default-zone=FedoraWorkstation \
     && systemctl enable docker.service \
     && systemctl enable greetd.service \

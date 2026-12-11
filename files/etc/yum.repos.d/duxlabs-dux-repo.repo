@@ -1,0 +1,6 @@
+[duxlabs-dux-repo]
+name=Dux (dependências) - Fedora $releasever
+baseurl=https://download.copr.fedorainfracloud.org/results/duxlabs/dux-repo/fedora-$releasever-$basearch/
+enabled=0
+gpgcheck=1
+gpgkey=https://download.copr.fedorainfracloud.org/results/duxlabs/dux-repo/pubkey.gpg

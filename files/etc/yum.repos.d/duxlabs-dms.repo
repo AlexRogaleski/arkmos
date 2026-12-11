@@ -1,0 +1,6 @@
+[duxlabs-dms]
+name=Dux (DMS) - Fedora $releasever
+baseurl=https://download.copr.fedorainfracloud.org/results/duxlabs/dms/fedora-$releasever-$basearch/
+enabled=0
+gpgcheck=1
+gpgkey=https://download.copr.fedorainfracloud.org/results/duxlabs/dms/pubkey.gpg

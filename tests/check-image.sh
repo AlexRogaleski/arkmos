@@ -75,8 +75,8 @@ firstboot_e2e() {
             # os defaults somem sem erro.
             test -s /var/home/arkteste/.config/Code/User/settings.json \
                 || { echo "o /etc/skel não foi copiado para o home"; exit 1; }
-            test -s /var/home/arkteste/.config/noctalia/arkmos.toml \
-                || { echo "os padrões do Noctalia não chegaram ao home"; exit 1; }
+            test -s /var/home/arkteste/.config/dms/settings.json \
+                || { echo "os padrões do Dux não chegaram ao home"; exit 1; }
         '
 }
 
@@ -185,20 +185,19 @@ check "Secret Service do gnome-keyring, oo7 desligado" \
       done
       [ -n "${achou:-}" ] || { echo "nada ativa o org.freedesktop.secrets"; exit 1; }'
 
-# O autostart do agente tem OnlyShowIn=MATE e nunca subiria no niri. Sem
-# agente, toda autorização falha sem janela nem erro.
-check "agente polkit iniciado pelo niri" \
-    run sh -c 'grep -q "^spawn-at-startup \"/usr/libexec/polkit-mate-authentication-agent-1\"$" /etc/niri/config.kdl \
-        && test -x /usr/libexec/polkit-mate-authentication-agent-1'
+# O agente é o do Dux; um segundo disputaria o registro e um dos dois falharia.
+check "um só agente polkit" \
+    run sh -c '! rpm -q mate-polkit >/dev/null 2>&1 || { echo "o mate-polkit voltou"; exit 1; }
+               ! grep -q "^spawn-at-startup.*polkit" /etc/niri/config.kdl'
 
-# A policy do greeter exige auth_admin em allow_active, o que vira prompt de
-# senha logo depois do login — pedindo a senha que acabou de ser digitada.
-check "sync do greeter dispensa senha para o wheel" \
-    run sh -c 'f=/usr/share/polkit-1/rules.d/50-arkmos-greeter-sync.rules
-      grep -q "org.noctalia.greeter.sync-appearance" "$f" \
-        || { echo "a regra não cobre a ação do greeter"; exit 1; }
-      grep -q "isInGroup(\"wheel\")" "$f" \
-        || { echo "a regra não restringe ao grupo wheel"; exit 1; }'
+# Quem troca para esta imagem já tem um /etc/passwd, que vence o dela: a conta
+# da tela de login só nasce se o sysusers rodar no boot.
+check "conta do greeter criada também em máquina já instalada" \
+    run sh -c 'grep -qx "ConditionNeedsUpdate=" /usr/lib/systemd/system/systemd-sysusers.service.d/50-arkmos.conf \
+        || { echo "o sysusers não roda a cada boot"; exit 1; }
+      userdel greeter 2>/dev/null; ! getent passwd greeter >/dev/null || { echo "teste inválido"; exit 1; }
+      systemd-sysusers >/dev/null 2>&1; getent passwd greeter >/dev/null \
+        || { echo "o sysusers não cria a conta greeter"; exit 1; }'
 
 # O systemd --user arranca antes de qualquer login shell e é quem inicia os
 # serviços da sessão. /etc/locale.conf não o alcança; environment.d sim.
@@ -279,7 +278,7 @@ check "cursor Bibata-Modern-Ice instalado e declarado nos cinco lugares" \
                DCONF_PROFILE=user dconf read /org/gnome/desktop/interface/cursor-theme | grep -qx "'"'"'$c'"'"'" ||
                    { echo "dconf"; exit 1; }
                grep -qx "    xcursor-theme \"$c\"" /etc/niri/config.kdl || { echo "niri"; exit 1; }
-               grep -qx "theme = \"$c\"" /usr/share/arkmos/noctalia-greeter.toml || { echo "greeter"; exit 1; }'
+               grep -qx "    xcursor-theme \"$c\"" /etc/greetd/niri.kdl || { echo "greeter"; exit 1; }'
 
 # O Fedora (44 e 45) não traz .desktop do nm-connection-editor: sem o nosso, o editor
 # de MAC por rede fica invisível no menu (§22). Monitores: §8.4.
@@ -300,11 +299,10 @@ check "os-release: nome Arkmos, ID e versão do Fedora" \
                case "$PRETTY_NAME" in Arkmos*) ;; *) echo "PRETTY_NAME=$PRETTY_NAME"; exit 1 ;; esac
                [ "$ID" = fedora ] && [ "$VERSION_ID" = 45 ] || { echo "ID=$ID VERSION_ID=$VERSION_ID"; exit 1; }'
 
-# Com o rótulo genérico, o SELinux impede o greeter de regravar o sync.toml, e
-# a aparência do desktop não chega ao login, sem erro visível (§8.3).
-check "estado do greeter com o rótulo SELinux do greetd" \
-    run sh -c 'matchpathcon -n /var/lib/noctalia-greeter/sync.toml | grep -qx "system_u:object_r:xdm_var_lib_t:s0" &&
-               grep -qx "Z /var/lib/noctalia-greeter - - - -" /usr/lib/tmpfiles.d/arkmos.conf'
+# Com o rótulo genérico, o SELinux impede o greeter de gravar o próprio estado.
+check "estado do greeter com o rótulo SELinux do pacote" \
+    run sh -c 'matchpathcon -n /var/cache/dms-greeter/settings.json | grep -q ":cache_home_t:" &&
+               grep -qx "Z /var/cache/dms-greeter - - - -" /usr/lib/tmpfiles.d/arkmos.conf'
 
 # Webapps: sem rede, com ícone local. A classe da janela tem de bater com a
 # que o Chrome dá ao modo app, ou o dock não associa o atalho (§25).
@@ -366,70 +364,77 @@ if faltando:
 
 # --- Tela de login gráfica ---------------------------------------------------
 
-check "binários do Noctalia Greeter instalados" \
-    run sh -c 'for b in noctalia-greeter noctalia-greeter-session noctalia-greeter-compositor noctalia-greeter-apply-appearance; do
-        test -x "/usr/bin/$b" || { echo "falta /usr/bin/$b"; exit 1; }
-    done'
-
-# -devel na imagem final é sinal de que o COPY --from virou um dnf install.
-check "toolchain de compilação ficou fora da imagem" \
-    sh -c '! podman run --rm "'"$IMAGE"'" sh -c "rpm -q meson gcc-c++ wlroots-devel >/dev/null 2>&1"'
-
-check "wlroots de runtime presente" run rpm -q wlroots
-
-# O do upstream usa o usuário 'greeter', que não existe no Fedora: o estado do
-# greeter deixaria de ser criado e o login falharia.
-check "tmpfiles.d do upstream substituído pelo nosso" \
+# O greetd só descobre no boot que o comando não existe, e a vt1 fica preta.
+check "comando da tela de login aponta para o que existe" \
     run sh -c '
-        test ! -e /usr/lib/tmpfiles.d/noctalia-greeter.conf \
-            || { echo "o tmpfiles.d do upstream voltou para a imagem"; exit 1; }
-        grep -q "d /var/lib/noctalia-greeter 0750 greetd greetd" /usr/lib/tmpfiles.d/arkmos.conf \
-            || { echo "a declaração corrigida não está no arkmos.conf"; exit 1; }
-    '
+        grep -qx "command = \"/usr/bin/dms-greeter --command niri -C /etc/greetd/niri.kdl -c /usr/share/arkmos/dux/greeter\"" /etc/greetd/config.toml \
+            || { echo "comando inesperado em /etc/greetd/config.toml"; exit 1; }
+        test -x /usr/bin/dms-greeter && test -x /usr/bin/qs && test -f /usr/share/arkmos/dux/greeter/shell.qml \
+            || { echo "falta o dms-greeter, o qs ou a interface"; exit 1; }
+        ! ls /etc/greetd/config.toml.backup-* >/dev/null 2>&1 || { echo "sobrou a cópia do config.toml"; exit 1; }'
 
-check "greeter.toml entregue pelo tmpfiles" \
-    run sh -c 'grep -q "^C /var/lib/noctalia-greeter/greeter.toml" /usr/lib/tmpfiles.d/arkmos.conf &&
-               test -s /usr/share/arkmos/noctalia-greeter.toml'
+# Na senha não há retorno visual do que foi digitado: o teclado importa.
+check "niri da tela de login válido e com teclado br" \
+    run sh -c 'niri validate -c /etc/greetd/niri.kdl >/dev/null 2>&1 || { niri validate -c /etc/greetd/niri.kdl; exit 1; }
+               grep -qx "            layout \"br\"" /etc/greetd/niri.kdl'
 
-# Faltando um papel da paleta, o greeter descarta a semente em silêncio e o
-# login volta ao tema embutido (§26.1).
-check "aparência inicial do login semeada e completa" \
+check "aparência inicial do login semeada" \
     run python3 -c '
-import os, re, tomllib
-assert re.search(r"^C /var/lib/noctalia-greeter/sync.toml .* /usr/share/arkmos/noctalia-greeter-sync.toml$",
-                 open("/usr/lib/tmpfiles.d/arkmos.conf").read(), re.M), "sync.toml não é entregue pelo tmpfiles"
-a = tomllib.load(open("/usr/share/arkmos/noctalia-greeter-sync.toml", "rb"))["appearance"]
-g = tomllib.load(open("/usr/share/arkmos/noctalia-greeter.toml", "rb"))["appearance"]
-assert a["scheme"] == g["scheme"] == "Synced", "o login não seleciona a paleta semeada"
-papeis = ["on_" + p for p in ("primary", "secondary", "tertiary", "error", "surface", "surface_variant", "hover")] + \
-         ["primary", "secondary", "tertiary", "error", "surface", "surface_variant", "hover", "outline", "shadow"]
-faltam = [p for p in papeis if not re.fullmatch(r"#[0-9A-Fa-f]{6}", a["palette"].get(p, ""))]
-assert not faltam, "paleta incompleta: " + ", ".join(faltam)
-assert os.path.isfile(a["wallpaper"]["path"]), "papel de parede do login não existe: " + a["wallpaper"]["path"]
+import json, os, re
+tmp = open("/usr/lib/tmpfiles.d/arkmos.conf").read()
+for n in ("settings", "session"):
+    assert re.search(rf"^C /var/cache/dms-greeter/{n}.json .* /usr/share/arkmos/dux/greeter-{n}.json$", tmp, re.M), n
+s = json.load(open("/usr/share/arkmos/dux/greeter-settings.json"))
+json.load(open(s["customThemeFile"]))["dark"]["primary"]
+w = json.load(open("/usr/share/arkmos/dux/greeter-session.json"))["wallpaperPath"]
+assert os.path.isfile(w), "papel de parede do login não existe: " + w
 '
 
-# Valor inválido aqui não dá erro. O teclado importa mais: na senha do login
-# não há retorno visual do que foi digitado.
-check "greeter.toml declara sessão e teclado do Arkmos" \
+# --- Dux ---------------------------------------------------------------------
+
+# A interface copiada tem de ser a do binário instalado, e nenhum texto pode
+# faltar: o que falta aparece em inglês, sem aviso.
+check "Dux em português: greeter, arquivos e agenda" \
     run python3 -c '
-import tomllib
-c = tomllib.load(open("/usr/share/arkmos/noctalia-greeter.toml", "rb"))
-assert c["session"]["default"] == "Niri", "sessão padrão não é Niri"
-assert c["keyboard"]["layout"] == "br", "teclado do login não é br"
-assert c["appearance"]["theme_mode"] == "dark", "login não está em tema escuro"
+import json, os
+D = "/usr/share/arkmos/dux"
+for nome in ("greeter", "files", "calendar"):
+    d = f"{D}/{nome}"
+    pt = json.load(open(d + "/translations/poexports/pt.json"))
+    en = json.load(open(d + "/translations/en.json"))
+    falta = [e["term"] for e in en if not pt.get(e["context"] or e["term"], {}).get(e["term"])]
+    assert en and not falta, f"{nome}: sem tradução: {falta}"
+    comum = json.load(open(d + "/DCommon/translations/poexports/pt.json"))
+    vazios = [t for c in comum.values() for t, v in c.items() if not v]
+    assert comum and not vazios, f"{nome}: DCommon sem tradução: {vazios}"
+    assert os.path.exists(d + "/DCommon/assets/fonts/google-sans-flex/GoogleSansFlex.ttf"), nome + ": sem fontes"
+d = "/usr/share/quickshell/dms/"
+pt = [json.load(open(d + p + "translations/poexports/pt.json")) for p in ("", "DCommon/")]
+tem = {t for cat in pt for c in cat.values() for t, v in c.items() if v}
+falta = [e["term"] for e in json.load(open(d + "translations/en.json")) if e["term"] not in tem]
+assert not falta, f"shell: sem tradução: {falta}"
 '
 
-# Sessão sem .desktop vira opção que não abre nada.
-check "sessão padrão do greeter existe como .desktop" \
+# O gerador do systemd é quem lê o environment.d na sessão.
+check "sessão aponta para as interfaces traduzidas" \
+    run sh -c '
+        e=$(HOME=/tmp/h /usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator)
+        for v in DMS_SHELL_DIR DFILES_SHELL_DIR DANKCAL_SHELL_DIR; do
+            d=$(echo "$e" | sed -n "s/^$v=//p")
+            test -f "$d/shell.qml" || { echo "$v=$d não tem interface"; exit 1; }
+        done
+        echo "$e" | grep -q "^DMS_SCREENSHOT_DIR=.*/tmp/h/Imagens/Capturas" || { echo "$e"; exit 1; }'
+
+check "nada do Noctalia na imagem" \
+    run sh -c '! rpm -qa | grep -i noctalia && ! command -v noctalia &&
+               ! grep -rliE "noctalia (msg|-)|/usr/bin/noctalia" /etc/niri /etc/greetd /etc/skel /usr/share/applications /usr/lib/systemd/user'
+
+# Reescreveriam o /etc por cima do que vem da imagem.
+check "dms setup e greeter install bloqueados" \
     run python3 -c '
-import tomllib, pathlib, re
-nome = tomllib.load(open("/usr/share/arkmos/noctalia-greeter.toml", "rb"))["session"]["default"]
-nomes = []
-for p in pathlib.Path("/usr/share/wayland-sessions").glob("*.desktop"):
-    for linha in p.read_text().splitlines():
-        if linha.startswith("Name="):
-            nomes.append(linha[5:].strip())
-assert nome in nomes, f"sessao {nome!r} nao esta em {nomes}"
+import json
+b = json.load(open("/usr/share/dms/cli-policy.json"))["blocked_commands"]
+assert {"setup", "greeter install", "greeter enable"} <= set(b), b
 '
 
 # Recuperação: uma linha no config do greetd devolve o login pelo tuigreet.
@@ -473,80 +478,80 @@ check "initramfs regerado com o tema, o ostree e o ABNT2" \
 
 # --- Wallpaper ---------------------------------------------------------------
 
-# Ligar o tema do niri ou do foot no Noctalia criava configuração na conta que
-# substituía a da imagem: login sem barra e sem atalhos (§26.1). Com os
-# arquivos do skel, o template só acrescenta o include dele.
-noctalia_templates_skel() {
+# A central de configurações grava em ~/.config/niri/dms: os includes do skel
+# têm de valer sem os arquivos e com eles, e sem apagar a config da imagem.
+niri_skel() {
     podman run --rm -i --network=none "$IMAGE" sh -s <<'SCRIPT'
 set -e
 export HOME=/tmp/h XDG_CONFIG_HOME=/tmp/h/.config
 mkdir -p /tmp/h && cp -r /etc/skel/.config /tmp/h/
-t=/usr/share/noctalia/assets/templates
-bash $t/niri/apply.sh apply
-bash $t/foot/apply.sh
-grep -qx 'include "/etc/niri/config.kdl"' $HOME/.config/niri/config.kdl
-grep -q 'noctalia.kdl' $HOME/.config/niri/config.kdl
-: > $HOME/.config/niri/noctalia.kdl   # o real é gerado pelo Noctalia em sessão
-niri validate -c $HOME/.config/niri/config.kdl >/dev/null 2>&1 || { echo "niri não valida"; exit 1; }
-grep -qx 'include=/etc/xdg/foot/foot.ini' $HOME/.config/foot/foot.ini
-bash $t/niri/undo.sh
-bash $t/foot/undo.sh
-grep -qx 'include "/etc/niri/config.kdl"' $HOME/.config/niri/config.kdl
-grep -qx 'include=/etc/xdg/foot/foot.ini' $HOME/.config/foot/foot.ini
+c=$HOME/.config/niri/config.kdl
+grep -qx 'include "/etc/niri/config.kdl"' "$c"
+niri validate -c "$c" >/dev/null 2>&1 || { echo "não valida sem os arquivos do Dux"; niri validate -c "$c"; exit 1; }
+mkdir -p $HOME/.config/niri/dms
+for f in outputs binds layout alttab windowrules cursor input; do
+    grep -q "\"dms/$f.kdl\"" "$c" || { echo "a config não inclui dms/$f.kdl"; exit 1; }
+    : > "$HOME/.config/niri/dms/$f.kdl"
+done
+echo 'binds { Mod+F12 { quit; }; }' > $HOME/.config/niri/dms/binds.kdl
+niri validate -c "$c" >/dev/null 2>&1 || { echo "não valida com os arquivos do Dux"; exit 1; }
+echo 'lixo {' > $HOME/.config/niri/dms/binds.kdl
+! niri validate -c "$c" >/dev/null 2>&1 || { echo "o include relativo não é lido"; exit 1; }
 SCRIPT
 }
-check "temas de niri e foot do Noctalia mantêm a config da imagem" noctalia_templates_skel
+check "config do niri aceita o que a central do Dux grava" niri_skel
 
-# O Noctalia só lê config do home, e caminho errado não dá erro: o fundo sobe
-# vazio.
-check "wallpaper padrão semeado para o Noctalia" \
+# Chave errada não dá erro: o Dux ignora, e o padrão dele vale.
+# Os SVG ficam ao lado do css porque o Flatpak só enxerga essas pastas do home.
+check "programas GTK com os botões de janela do Dux" \
+    run bash -c '
+for v in 3 4; do
+    cd /etc/skel/.config/gtk-$v.0 || exit 1
+    for f in $(grep -o "arkmos-[a-z]*\.svg" gtk.css); do test -s "$f" || { echo "falta $f em gtk-$v.0"; exit 1; }; done
+    grep -qx "gtk-decoration-layout=appmenu:maximize,close" /etc/xdg/gtk-$v.0/settings.ini || exit 1
+done
+grep -qx "button-layout=.appmenu:maximize,close." /etc/dconf/db/local.d/10-arkmos-appearance'
+
+check "Dux Files e Dux Calendar tentam de novo ler as cores" \
+    run bash -c 'for n in files calendar; do grep -q dmsColorsRetry.start /usr/share/arkmos/dux/$n/Common/Theme.qml || exit 1; done'
+
+check "padrões do Dux para conta nova" \
     run python3 -c '
-import tomllib, os
-c = tomllib.load(open("/etc/skel/.config/noctalia/arkmos.toml", "rb"))
-p = c["wallpaper"]["default"]["path"]
-assert os.path.getsize(p) > 0, f"{p} vazio"
-assert c["shell"]["greeter_sync"]["auto_sync"] is True, "auto-sync do greeter desligado"
-
-# A lista entra nas subpastas; extensões as do directory_scanner.cpp do
-# Noctalia (o papel do Fedora vem em .jxl).
-d = c["wallpaper"]["directory"].rstrip("/")
-assert os.path.isdir(d), f"{d} não existe"
-assert p.startswith(d + "/"), f"o padrão {p} está fora de {d}"
-ext = (".jpg", ".jpeg", ".png", ".webp", ".jxl", ".bmp", ".gif")
-def imagens(sub):
-    return [f for _, _, fs in os.walk(os.path.join(d, sub)) for f in fs if f.lower().endswith(ext)]
+import json, os, re
+D = "/usr/share/quickshell/dms/"
+def chaves(*arqs):
+    return {m for a in arqs for m in re.findall(r"^\s+(\w+): \{$", open(D + a).read(), re.M)}
+cfg = chaves("Common/settings/SettingsSpec.js", "DCommon/Common/settings/SharedSettingsSpec.js")
+ses = chaves("Common/settings/SessionSpec.js", "DCommon/Common/settings/SharedSessionSpec.js")
+c = json.load(open("/etc/skel/.config/dms/settings.json"))
+s = json.load(open("/etc/skel/.local/state/dms/session.json"))
+fora = (set(c) - cfg - {"settingsConfigVersion", "configVersion"}) | (set(s) - ses)
+assert not fora, "chave que o Dux não conhece: " + ", ".join(sorted(fora))
+assert json.load(open(c["customThemeFile"]))["dark"]["surface"] == "#1a1b26", "tema não é o Tokyo Night"
+for k in ("acLockTimeout", "batteryLockTimeout", "acMonitorTimeout", "batteryMonitorTimeout"):
+    assert c[k] > 0, k + " zerado: a tela não bloqueia nem apaga"
+assert c["lockBeforeSuspend"] is True, "suspende sem bloquear"
+assert not any(c[k] for k in ("matugenTemplateNiri", "matugenTemplateFoot")), "tema por cima da config da imagem"
+assert any(r["pattern"] == "spotify" and r["action"] == "ignore" for r in c["notificationRules"]), "o Spotify notifica cada música"
+assert os.path.getsize(s["wallpaperPath"]) > 0
+ext = (".jpg", ".jpeg", ".png", ".webp", ".jxl")
 versao = "f" + open("/etc/os-release").read().split("VERSION_ID=")[1].split()[0].strip("\"")
 for sub, minimo in (("arkmos", 2), ("fedora-workstation", 2), (versao, 1)):
-    n = len(imagens(sub))
-    assert n >= minimo, f"só {n} imagem(ns) em {d}/{sub}"
-
-# O validador do Noctalia aceita qualquer nome de esquema.
-t = c["theme"]
-assert t["source"] == "builtin", "fonte da paleta: " + str(t["source"])
-assert t["builtin"] == "Tokyo-Night", "esquema: " + str(t["builtin"])
-assert t["mode"] == "dark", "modo: " + str(t["mode"])
-
-# Zero deixa a interface quadrada e o login desalinhado do desktop.
-assert c["shell"]["corner_radius_scale"] > 0, "arredondamento do shell zerado"
-
-# Notificações: os dois padrões do Noctalia que significam "sem limite".
-n = c["notification"]
-assert n["max_visible"] > 0, "toasts sem limite na tela"
-assert n["history_retention_hours"] > 0, "histórico de notificações guardado para sempre"
-assert n["filter"]["spotify"]["show_toast"] is False, "o Spotify volta a notificar cada música"
+    n = sum(f.lower().endswith(ext) for _, _, fs in os.walk("/usr/share/backgrounds/" + sub) for f in fs)
+    assert n >= minimo, f"só {n} imagem(ns) em {sub}"
 '
 
-# O Noctalia é o daemon de notificações; o mako seria um segundo, parado.
+# Sem o plugin do Qt, o papel de parede .webp sobe preto.
+check "Qt lê o WebP do papel de parede" \
+    run sh -c 'ls /usr/lib64/qt6/plugins/imageformats/libqwebp.so >/dev/null'
+
+# O daemon de notificações é o Dux; o mako seria um segundo, parado.
 check "um só daemon de notificações" \
     run sh -c '
-        grep -q -a org.freedesktop.Notifications /usr/bin/noctalia \
-            || { echo "o Noctalia não implementa mais o barramento de notificações"; exit 1; }
+        grep -qx "BusName=org.freedesktop.Notifications" /usr/lib/systemd/user/dms.service \
+            || { echo "o dms.service não declara o barramento de notificações"; exit 1; }
         ! rpm -q mako >/dev/null 2>&1 || { echo "o mako voltou para a imagem"; exit 1; }
     '
-
-# Nome de esquema desconhecido cai no padrão sem aviso.
-check "esquema Tokyo-Night existe no Noctalia" \
-    run sh -c 'grep -q -a Tokyo-Night /usr/bin/noctalia'
 
 # Sem a permissão o sandbox não vê o gtk.css da conta, e o Flatpak fica com as
 # cores do runtime.
@@ -577,19 +582,6 @@ check "Claude Desktop guarda o login no chaveiro" \
 check "cor de destaque roxa no dconf" \
     run sh -c 'grep -q "purple" /etc/dconf/db/local && DCONF_PROFILE=user dconf read /org/gnome/desktop/interface/accent-color | grep -q purple'
 
-# Os templates de foot e niri criam config na conta, que esses programas leem
-# NO LUGAR da do sistema — o de niri apagaria os atalhos desta imagem.
-check "templates de paleta: certos ligados, perigosos fora" \
-    run python3 -c '
-import tomllib
-c = tomllib.load(open("/etc/skel/.config/noctalia/arkmos.toml", "rb"))
-ids = set(c["theme"]["templates"]["builtin_ids"])
-esperados = {"gtk3", "gtk4", "btop", "kcolorscheme"}
-assert esperados <= ids, "faltando: " + str(esperados - ids)
-proibidos = ids & {"foot", "niri"}
-assert not proibidos, "template que sobrescreve config do sistema: " + ", ".join(sorted(proibidos))
-'
-
 # O padrão do niri é um azul claro de esquema nenhum.
 check "anel de foco do niri no roxo do Tokyo Night" \
     run sh -c '
@@ -609,54 +601,20 @@ check "cantos arredondados com recorte" \
             || { echo "sem clip-to-geometry"; exit 1; }
     '
 
-# O validate sai com 0 mesmo com chave desconhecida, que o Noctalia ignora:
-# decide a saída, não o código de retorno.
-check "config semeada do Noctalia é válida e sem avisos" \
-    run sh -c '
-        saida=$(HOME=/tmp noctalia config validate /etc/skel/.config/noctalia/arkmos.toml 2>&1 | grep -v dconf)
-        case "$saida" in
-            *WARN*|*ERROR*|*"warning(s)"*) echo "$saida"; exit 1 ;;
-            *"Config is valid"*) exit 0 ;;
-            *) echo "$saida"; exit 1 ;;
-        esac
-    '
-
-# O greeter.toml vence o sync.toml: wallpaper ou paleta declarados nele
-# congelariam o login no valor antigo, sem erro.
-check "greeter.toml não bloqueia o sync da aparência" \
-    run python3 -c '
-import tomllib
-a = tomllib.load(open("/usr/share/arkmos/noctalia-greeter.toml", "rb")).get("appearance", {})
-bloqueiam = sorted(k for k in ("wallpaper", "wallpapers", "palette", "corner_radius_scale") if k in a)
-assert not bloqueiam, "declarado no greeter.toml: " + ", ".join(bloqueiam)
-
-# Do greeter, e não do sync: sem idle a tela de login nunca apaga.
-g = tomllib.load(open("/usr/share/arkmos/noctalia-greeter.toml", "rb"))
-assert 0 < g["idle"]["timeout"] <= 86400, "apagamento de tela no login desligado"
-assert a.get("password_style") == "random", "máscara de senha não é a aleatória"
-assert a.get("hide_logo") is True, "a logo do Noctalia continua na tela de login"
-'
-
 # --- Arquivos ----------------------------------------------------------------
 
 # "Mostrar na pasta" do VS Code e do Firefox chama org.freedesktop.FileManager1
 # por D-Bus. Sem quem implemente a interface, o clique não faz nada e não dá erro.
 check "gerenciador de arquivos atende FileManager1" \
-    run sh -c 'rpm -q nautilus gvfs >/dev/null && grep -rqx "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/'
+    run sh -c 'rpm -q dux-files gvfs >/dev/null && ! rpm -q nautilus >/dev/null &&
+               grep -rqx "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/'
 
-# A condição de classe de sessão fazia o systemd PULAR o indexador, e o drop-in
-# a zera (§25.1). A segunda parte falha se o upstream mudar a condição, para o
-# drop-in não passar a apagar uma legítima.
-check "indexador do Nautilus livre da condição de classe" \
-    run sh -c '
-        f=/usr/lib/systemd/user/localsearch-3.service.d/50-arkmos-classe-de-sessao.conf
-        test -e "$f" || { echo "drop-in ausente: $f"; exit 1; }
-        grep -qx "ConditionEnvironment=" "$f" \
-            || { echo "o drop-in não zera a condição"; exit 1; }
-        grep -qx "ConditionEnvironment=XDG_SESSION_CLASS=user" \
-            /usr/lib/systemd/user/localsearch-3.service \
-            || { echo "o upstream mudou a condição da unit: revisar o drop-in"; exit 1; }
-    '
+# O id do portal ausente faria o seletor cair no do GTK sem aviso.
+check "Dux Files é o padrão de pastas e o seletor de arquivos" \
+    run sh -c 'grep -qx "org.freedesktop.impl.portal.FileChooser=dfiles;gtk;" /etc/xdg-desktop-portal/niri-portals.conf &&
+               test -f /usr/share/xdg-desktop-portal/portals/dfiles.portal &&
+               grep -qx "inode/directory=dev.duxlabs.files.desktop" /etc/xdg/mimeapps.list &&
+               grep -q "Mod+E .*spawn \"dfiles\"" /etc/niri/config.kdl'
 
 # Escreve no grubenv, e o /boot do bootc é somente leitura: falhava em toda
 # sessão.
@@ -668,10 +626,10 @@ check "grub-boot-success mascarada" \
         done
     '
 
-# Montar .iso no clique duplo e navegar dentro de um arquivo compactado.
-check "Discos e gerenciador de compactação" \
+# Montar .iso no clique duplo.
+check "Discos" \
     run sh -c '
-        for f in gnome-disk-image-mounter org.gnome.DiskUtility org.gnome.FileRoller; do
+        for f in gnome-disk-image-mounter org.gnome.DiskUtility; do
             test -e "/usr/share/applications/$f.desktop" || { echo "falta $f.desktop"; exit 1; }
         done
     '
@@ -751,15 +709,16 @@ for tipo, valor in m["Default Applications"].items():
 assert not fora, "padrão que não está nem na lista nem na imagem: " + ", ".join(sorted(fora))
 '
 
-# O Noctalia não avisa quando um id fixado no dock não existe: o ícone some.
+# O Dux não avisa quando um id fixado no dock não existe.
 check "dock fixa só apps que existem" \
     run python3 -c '
-import configparser, os, tomllib
+import configparser, json, os
 p = configparser.ConfigParser(interpolation=None)
 p.read("/usr/share/flatpak/preinstall.d/arkmos.preinstall")
 apps = {s.split(" ", 2)[2] for s in p.sections()}
-with open("/etc/skel/.config/noctalia/arkmos.toml", "rb") as f:
-    fixados = tomllib.load(f)["dock"]["pinned"]
+fixados = json.load(open("/etc/skel/.local/state/dms/session.json"))["dockPins"]["dock"]
+dock = json.load(open("/etc/skel/.config/dms/settings.json"))["dockConfigs"][0]
+assert dock["id"] == "dock" and dock["enabled"], "dock desligado ou com outro id"
 assert fixados, "dock sem nada fixado"
 fora = [a for a in fixados
         if a not in apps and not os.path.exists("/usr/share/applications/%s.desktop" % a)]
@@ -776,9 +735,11 @@ check "capturas de tela na mesma pasta, em português" \
     run sh -c '
         grep -q "^screenshot-path \"~/Imagens/Capturas de tela/" /etc/niri/config.kdl \
             || { echo "screenshot-path do niri fora de ~/Imagens/Capturas de tela"; exit 1; }
-        grep -qx "directory = \"~/Imagens/Capturas de tela\"" /etc/skel/.config/noctalia/arkmos.toml \
-            || { echo "pasta de capturas do Noctalia diferente da do niri"; exit 1; }
-        grep -q "Shift+Print .*screenshot-annotate" /etc/niri/config.kdl \
+        grep -qx "DMS_SCREENSHOT_DIR=\${HOME}/Imagens/Capturas de tela" /usr/lib/environment.d/30-arkmos-dux.conf \
+            || { echo "pasta de capturas do Dux diferente da do niri"; exit 1; }
+        grep -qx "save_dir=\$HOME/Imagens/Capturas de tela" /etc/skel/.config/swappy/config \
+            || { echo "pasta de capturas do swappy diferente da do niri"; exit 1; }
+        command -v swappy >/dev/null && grep -q "Shift+Print .*dms screenshot --stdout | swappy" /etc/niri/config.kdl \
             || { echo "sem atalho para captura com anotação"; exit 1; }
     '
 
@@ -786,10 +747,10 @@ check "capturas de tela na mesma pasta, em português" \
 # silêncio.
 check "componentes de uso diário presentes" \
     run sh -c '
-        rpm -q gvfs-mtp gvfs-smb gvfs-fuse sushi papers-thumbnailer \
+        rpm -q gvfs-mtp gvfs-smb gvfs-fuse papers-thumbnailer \
                nm-connection-editor gcr xdg-terminal-exec btop \
                google-carlito-fonts google-crosextra-caladea-fonts >/dev/null \
-            || { rpm -q gvfs-mtp gvfs-smb gvfs-fuse sushi papers-thumbnailer \
+            || { rpm -q gvfs-mtp gvfs-smb gvfs-fuse papers-thumbnailer \
                         nm-connection-editor gcr xdg-terminal-exec btop \
                         google-carlito-fonts google-crosextra-caladea-fonts | grep "not installed"; exit 1; }
         ! rpm -q htop >/dev/null 2>&1 || { echo "o htop deveria ter saído"; exit 1; }
@@ -797,24 +758,28 @@ check "componentes de uso diário presentes" \
     '
 
 # A config de exemplo do niri apontava para fuzzel e swaylock.
-check "lançador e bloqueio nos atalhos do Noctalia" \
+check "lançador, painel, sessão e bloqueio nos atalhos do Dux" \
     run sh -c '
-        grep -q "^ *Mod+D .*spawn \"noctalia\" \"msg\" \"panel-toggle\" \"launcher\"" /etc/niri/config.kdl \
-            || { echo "Mod+D não abre o lançador do Noctalia"; exit 1; }
-        grep -q "^ *Super+Alt+L .*\"session\" \"lock\"" /etc/niri/config.kdl \
-            || { echo "sem atalho de bloqueio"; exit 1; }
+        dms="spawn \"dms\" \"ipc\" \"call\""
+        for b in "Mod+D|spotlight\" \"toggle" "Mod+N|control-center\" \"toggle" \
+                 "Mod+Shift+E|powermenu\" \"toggle" "Super+Alt+L|lock\" \"lock"; do
+            grep -F "    ${b%%|*} " /etc/niri/config.kdl | grep -qF "$dms \"${b#*|}\"" \
+                || { echo "${b%%|*} não chama o Dux"; exit 1; }
+        done
         ! grep -q "^ *[^/]*spawn \"fuzzel\"" /etc/niri/config.kdl || { echo "ainda há atalho para o fuzzel"; exit 1; }
     '
 
-# Servidor e cliente do foot, e o Noctalia, que clicado não faz nada.
+# Servidor e cliente do foot, e o swappy, que sozinho pede o slurp.
 check "menu sem entradas que não abrem nada" \
     run sh -c '
-        for f in foot-server footclient dev.noctalia.Noctalia; do
+        for f in foot-server footclient swappy; do
             grep -qx "NoDisplay=true" "/usr/share/applications/$f.desktop" \
                 || { echo "$f.desktop continua no menu"; exit 1; }
         done
-        grep -q "^Exec=.*noctalia msg settings-open" /usr/share/applications/arkmos-noctalia-settings.desktop \
-            || { echo "sem a entrada das configurações do Noctalia"; exit 1; }
+        for f in files calendar; do
+            grep -q "^Name\[pt_BR\]=" /usr/share/applications/dev.duxlabs.$f.desktop \
+                || { echo "$f sem nome em português"; exit 1; }
+        done
     '
 
 # A sessão não lê o /etc/profile.d: sem isto o clique duplo num arquivo aberto
@@ -832,38 +797,6 @@ check "sessão enxerga os Flatpaks (XDG_DATA_DIRS)" \
         esac
     '
 
-# O Noctalia SUBSTITUI o bloco de cada ação em vez de mesclar: conferida a
-# config efetiva, e não o arquivo.
-check "bloqueio por inatividade ligado para conta nova" \
-    run sh -c '
-        mkdir -p /tmp/h/.config && cp -r /etc/skel/.config/noctalia /tmp/h/.config/
-        HOME=/tmp/h noctalia config export full 2>/dev/null > /tmp/efetivo.toml
-        python3 /dev/stdin <<PY
-import tomllib
-c = tomllib.load(open("/tmp/efetivo.toml", "rb"))
-b = c["idle"]["behavior"]
-for nome, acao in (("lock", "lock"), ("screen-off", "screen_off")):
-    assert b[nome]["enabled"] is True, nome + ": desligado"
-    assert b[nome]["action"] == acao, nome + ": ação " + repr(b[nome]["action"])
-    assert b[nome]["timeout"] > 0, nome + ": tempo zerado"
-PY
-    '
-
-# O comando do canto roda pelo NIRI_SOCKET do serviço do Noctalia (§8.2).
-check "cantos inferiores trocam de coluna para conta nova" \
-    run sh -c '
-        mkdir -p /tmp/h/.config && cp -r /etc/skel/.config/noctalia /tmp/h/.config/
-        HOME=/tmp/h noctalia config export full 2>/dev/null > /tmp/efetivo.toml
-        python3 /dev/stdin <<PY
-import tomllib
-c = tomllib.load(open("/tmp/efetivo.toml", "rb"))["hot_corners"]
-assert c["enabled"] is True, "cantos desligados"
-for canto, acao in (("bottom_left", "focus-column-left"), ("bottom_right", "focus-column-right")):
-    assert c[canto]["action"] == "command", canto + ": ação " + repr(c[canto]["action"])
-    assert c[canto]["command"] == "niri msg action " + acao, canto + ": " + repr(c[canto]["command"])
-PY
-    '
-
 # --- tmpfiles --------------------------------------------------------------
 
 # O dry-run resolve usuários e grupos de verdade.
@@ -873,7 +806,7 @@ check "tmpfiles.d do Arkmos resolve usuários e grupos" \
 # --- Pacotes ---------------------------------------------------------------
 
 check "pacotes essenciais instalados" \
-    run rpm -q docker-ce docker-compose-plugin niri noctalia greetd tuigreet code zsh gh
+    run rpm -q docker-ce docker-compose-plugin niri dms dms-cli dux-greeter dux-files dux-calendar greetd tuigreet code zsh gh
 
 # Vêm da base, que o ublue vem podando: afirmar aqui faz a falta virar build
 # vermelho, e não sessão quebrada na máquina.
@@ -989,15 +922,13 @@ check "firewall na zona FedoraWorkstation" \
 check "agente SSH do gcr habilitado para as sessões" \
     run sh -c '[ "$(systemctl --global is-enabled gcr-ssh-agent.socket 2>&1)" = enabled ]'
 
-# Pelo spawn do niri, o Noctalia dividia o scope com os apps do lançador e
-# morria junto quando o OOM matava um deles; o serviço o reinicia (§8.2).
-check "Noctalia sobe como serviço, não pelo niri" \
-    run sh -c 'test -L /etc/systemd/user/niri.service.wants/noctalia.service \
-        || { echo "noctalia.service não habilitado"; exit 1; }
-      ! grep -q "^spawn-at-startup \"noctalia\"" /etc/niri/config.kdl \
-        || { echo "o niri ainda inicia o Noctalia"; exit 1; }
-      grep -qx "launch_apps_as_systemd_services = true" /etc/skel/.config/noctalia/arkmos.toml \
-        || { echo "apps do lançador sem unit própria"; exit 1; }'
+# Pelo spawn do niri, o shell morreria junto com um app que o OOM matasse; o
+# serviço o reinicia (§8.2).
+check "Dux, busca e agenda sobem como serviço" \
+    run sh -c 'for u in dms dsearch dcal; do
+          test -L /etc/systemd/user/graphical-session.target.wants/$u.service || { echo "$u.service não habilitado"; exit 1; }
+      done
+      grep -qx "OOMPolicy=continue" /usr/lib/systemd/user/dms.service.d/50-arkmos.conf'
 
 check "greetd é o display-manager" \
     run sh -c 'readlink /etc/systemd/system/display-manager.service | grep -q greetd'
@@ -1031,15 +962,13 @@ check "mise sem self-update nem aviso de versão nova" \
 
 # Nome inexistente não dá erro: o fontconfig troca em silêncio, e cada parte
 # fica com uma fonte (§14).
-check "fonte da interface Adwaita Sans, instalada e declarada nos cinco lugares" \
-    run sh -c 'f="Adwaita Sans"
+check "fonte da interface Google Sans Flex, instalada e declarada" \
+    run sh -c 'f="Google Sans Flex"
                fc-match "$f" | grep -q "\"$f\"" || { echo "$f não está instalada"; exit 1; }
                grep -qx "gtk-font-name=$f 11" /etc/xdg/gtk-3.0/settings.ini || { echo "gtk-3.0"; exit 1; }
                grep -qx "gtk-font-name=$f 11" /etc/xdg/gtk-4.0/settings.ini || { echo "gtk-4.0"; exit 1; }
                DCONF_PROFILE=user dconf read /org/gnome/desktop/interface/font-name | grep -qx "'"'"'$f 11'"'"'" ||
-                   { echo "dconf"; exit 1; }
-               grep -qx "font_family = \"$f\"" /etc/skel/.config/noctalia/arkmos.toml || { echo "noctalia"; exit 1; }
-               grep -qx "font_family = \"$f\"" /usr/share/arkmos/noctalia-greeter.toml || { echo "greeter"; exit 1; }'
+                   { echo "dconf"; exit 1; }'
 
 check "Nerd Font patched presente" \
     run sh -c '

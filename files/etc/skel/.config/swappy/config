@@ -1,0 +1,3 @@
+[Default]
+save_dir=$HOME/Imagens/Capturas de tela
+save_filename_format=Captura de tela de %Y-%m-%d %H-%M-%S.png

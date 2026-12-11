@@ -19,15 +19,15 @@ gtk-theme='adw-gtk3-dark'
 icon-theme='Papirus-Dark'
 
 # Cor de destaque roxa, a do Tokyo Night: é ela que colore foco, seleção e link
-# nos aplicativos libadwaita da imagem — Nautilus, Discos, compactação. Um
+# nos aplicativos libadwaita da imagem — Discos, por exemplo. Um
 # Flatpak libadwaita pergunta ao portal, e o backend gtk, que é o nosso, ainda
 # não responde essa chave (PROJECT.md 26.1).
 accent-color='purple'
 cursor-theme='Bibata-Modern-Ice'
 cursor-size=24
-font-name='Adwaita Sans 11'
+font-name='Google Sans Flex 11'
 monospace-font-name='JetBrainsMono Nerd Font 11'
-document-font-name='Adwaita Sans 11'
+document-font-name='Google Sans Flex 11'
 
 [org/gnome/desktop/wm/preferences]
-button-layout='appmenu:close'
+button-layout='appmenu:maximize,close'
