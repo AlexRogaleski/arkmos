@@ -114,6 +114,7 @@ iso origem=publicado:
     grep -q "^cp -a /usr/etc/vconsole.conf /etc/vconsole.conf" <<<"$conteudo" || falta "a restauração do /etc que o Anaconda reescreve"
     grep -q "btrfs\[\[:space:\]\]|d' /etc/fstab" <<<"$conteudo" || falta "a remoção da linha de / do fstab"
     grep -q "rootflags=.*compress=zstd:1" <<<"$conteudo" || falta "a compressão no rootflags da entrada de boot"
+    grep -q "s/ nomodeset / /g" <<<"$conteudo" || falta "a remoção do nomodeset da entrada de boot"
     grep -q "ostreecontainer" <<<"$conteudo" || falta "a linha ostreecontainer do builder"
     grep -q "{{ origem }}" <<<"$conteudo" || falta "a referência {{ origem }}"
     if [[ "$(grep -c "^autopart" <<<"$conteudo")" != 1 ]]; then

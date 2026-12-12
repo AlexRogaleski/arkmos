@@ -1,0 +1,158 @@
+diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
+index 32e0822..0ab5d01 100644
+--- a/data/autosuspend.hwdb
++++ b/data/autosuspend.hwdb
+@@ -86,6 +86,7 @@ usb:v1C7Ap0587*
+ usb:v1C7Ap05A1*
+ usb:v1C7Ap05A5*
+ usb:v1C7Ap05B1*
++usb:v1C7Ap05D5*
+  ID_AUTOSUSPEND=1
+  ID_PERSIST=0
+ 
+diff --git a/libfprint/drivers/egismoc/egismoc.c b/libfprint/drivers/egismoc/egismoc.c
+index ef963e4..b64cc1c 100644
+--- a/libfprint/drivers/egismoc/egismoc.c
++++ b/libfprint/drivers/egismoc/egismoc.c
+@@ -57,6 +57,7 @@ static const FpIdEntry egismoc_id_table[] = {
+   { .vid = 0x1c7a, .pid = 0x05a1, .driver_data = EGISMOC_DRIVER_CHECK_PREFIX_TYPE2 },
+   { .vid = 0x1c7a, .pid = 0x05a5, .driver_data = EGISMOC_DRIVER_CHECK_PREFIX_TYPE2 | EGISMOC_DRIVER_MAX_ENROLL_STAGES_15 },
+   { .vid = 0x1c7a, .pid = 0x05b1, .driver_data = EGISMOC_DRIVER_CHECK_PREFIX_TYPE2 | EGISMOC_DRIVER_MAX_ENROLL_STAGES_20 },
++  { .vid = 0x1c7a, .pid = 0x05d5, .driver_data = EGISMOC_DRIVER_CHECK_PREFIX_TYPE2 | EGISMOC_DRIVER_MAX_ENROLL_STAGES_20 }, /* ETU906Axx-E, Samsung Galaxy Book6 */
+   { .vid = 0,      .pid = 0,      .driver_data = 0 }
+ };
+ 
+@@ -389,6 +390,22 @@ egismoc_wait_finger_ssm_done (FpiSsm   *ssm,
+     fpi_ssm_mark_failed (self->task_ssm, error);
+ }
+ 
++/* Firmware log text: printable ASCII, tab, CR/LF, ANSI colour escapes (ESC) and NUL padding. */
++static gboolean
++egismoc_is_log_text (const guchar *buf,
++                     gsize         len)
++{
++  if (len == 0)
++    return FALSE;
++
++  for (gsize i = 0; i < len; i++)
++    if (!(buf[i] == 0x00 || buf[i] == '\t' || buf[i] == '\n' || buf[i] == '\r' ||
++          buf[i] == 0x1b || (buf[i] >= 0x20 && buf[i] < 0x7f)))
++      return FALSE;
++
++  return TRUE;
++}
++
+ static void
+ egismoc_finger_on_sensor_cb (FpiUsbTransfer *transfer,
+                              FpDevice       *device,
+@@ -413,6 +430,40 @@ egismoc_finger_on_sensor_cb (FpiUsbTransfer *transfer,
+       return;
+     }
+ 
++  /* Some ETU906 firmware (seen on 1c7a:05d5, Samsung Galaxy Book6) writes its own log lines to the
++   * interrupt endpoint: "elog" + 6 bytes + 32-bit big-endian text length (offset 10) + text, e.g.
++   * "Enable WDT", "keep alive timeout". Lines longer than one packet continue in further packets
++   * without header, and the firmware may put the finger packet between the head and the rest of a
++   * line. Both are neither a finger event nor a protocol error: keep waiting for the finger.
++   * Only packets with the "SIGE" prefix are evaluated below; binary non-SIGE data stays an error. */
++  {
++    const guchar *buf = transfer->buffer;
++    const gsize len = transfer->actual_length;
++
++    if (len == 0)
++      {
++        /* zero-length packet (e.g. after a full 64-byte log packet): carries nothing */
++        fp_dbg ("Ignoring zero-length packet on interrupt endpoint");
++        fpi_ssm_jump_to_state (transfer->ssm, WAIT_FINGER_NOT_ON_SENSOR);
++        return;
++      }
++    if (len >= 14 && memcmp (buf, "elog", 4) == 0)
++      {
++        const guint32 text_len = ((guint32) buf[10] << 24) | ((guint32) buf[11] << 16) |
++                                 ((guint32) buf[12] << 8) | (guint32) buf[13];
++
++        fp_dbg ("Ignoring firmware log message on interrupt endpoint (%u bytes text)", text_len);
++        fpi_ssm_jump_to_state (transfer->ssm, WAIT_FINGER_NOT_ON_SENSOR);
++        return;
++      }
++    if (!(len >= 4 && memcmp (buf, egismoc_read_prefix, 4) == 0) && egismoc_is_log_text (buf, len))
++      {
++        fp_dbg ("Ignoring continuation of firmware log message");
++        fpi_ssm_jump_to_state (transfer->ssm, WAIT_FINGER_NOT_ON_SENSOR);
++        return;
++      }
++  }
++
+   if (transfer->actual_length < 4 + G_N_ELEMENTS (rsp_sensor_has_finger_suffix) ||
+       memcmp (transfer->buffer, egismoc_read_prefix, 4) != 0)
+     {
+@@ -1053,13 +1104,16 @@ egismoc_enroll_check_cb (FpDevice     *device,
+       return;
+     }
+ 
+-  /* Check that the read payload reports "not yet enrolled" */
+-  if (length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + G_N_ELEMENTS (rsp_check_not_yet_enrolled_suffix) &&
++  /* Check that the read payload reports "not yet enrolled" (optionally with the
++   * firmware's result detail block, see EGISMOC_RESULT_DETAIL_SIZE) */
++  if ((length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + G_N_ELEMENTS (rsp_check_not_yet_enrolled_suffix) ||
++       length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + EGISMOC_RESULT_DETAIL_SIZE + G_N_ELEMENTS (rsp_check_not_yet_enrolled_suffix)) &&
+       egismoc_validate_response_suffix (buffer_in, length_in,
+                                          rsp_check_not_yet_enrolled_suffix,
+                                          G_N_ELEMENTS (rsp_check_not_yet_enrolled_suffix)))
+     fpi_ssm_next_state (self->task_ssm);
+-  else if (length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + SDCP_MAC_SIZE + SDCP_ENROLLMENT_ID_SIZE + G_N_ELEMENTS (rsp_identify_match_suffix) &&
++  else if ((length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + SDCP_MAC_SIZE + SDCP_ENROLLMENT_ID_SIZE + G_N_ELEMENTS (rsp_identify_match_suffix) ||
++            length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + EGISMOC_RESULT_DETAIL_SIZE + SDCP_MAC_SIZE + SDCP_ENROLLMENT_ID_SIZE + G_N_ELEMENTS (rsp_identify_match_suffix)) &&
+            egismoc_validate_response_suffix (buffer_in, length_in,
+                                               rsp_identify_match_suffix,
+                                               G_N_ELEMENTS (rsp_identify_match_suffix)))
+@@ -1326,8 +1380,18 @@ egismoc_identify_check_cb (FpDevice     *device,
+       return;
+     }
+ 
++  /* Optional result detail block of the ETU906Axx-E firmware (see EGISMOC_RESULT_DETAIL_SIZE).
++   * It sits directly before the status word, after MAC and ID (seen on 1c7a:05d5:
++   * prefix | MAC 32 | ID 32 | detail 17 | 90 00), so MAC and ID keep their offsets. */
++  const gsize detail = (length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + EGISMOC_RESULT_DETAIL_SIZE + SDCP_MAC_SIZE + SDCP_ENROLLMENT_ID_SIZE + G_N_ELEMENTS (rsp_identify_match_suffix) ||
++                        length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + EGISMOC_RESULT_DETAIL_SIZE + G_N_ELEMENTS (rsp_identify_notmatch_suffix)) ?
++                       EGISMOC_RESULT_DETAIL_SIZE : 0;
++
++  if (detail)
++    fp_dbg ("Identify result carries a %u-byte firmware detail block", (guint) detail);
++
+   /* Check that the read payload indicates "match" */
+-  if (length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + SDCP_MAC_SIZE + SDCP_ENROLLMENT_ID_SIZE + G_N_ELEMENTS (rsp_identify_match_suffix) &&
++  if (length_in == EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + detail + SDCP_MAC_SIZE + SDCP_ENROLLMENT_ID_SIZE + G_N_ELEMENTS (rsp_identify_match_suffix) &&
+       egismoc_validate_response_suffix (buffer_in,
+                                         length_in,
+                                         rsp_identify_match_suffix,
+@@ -1347,7 +1411,7 @@ egismoc_identify_check_cb (FpDevice     *device,
+                                         SDCP_ENROLLMENT_ID_SIZE);
+     }
+   /* If device was not successfully read (not a valid "not matched") */
+-  else if (length_in != EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + G_N_ELEMENTS (rsp_identify_notmatch_suffix) ||
++  else if (length_in != EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE + detail + G_N_ELEMENTS (rsp_identify_notmatch_suffix) ||
+            !egismoc_validate_response_suffix (buffer_in, length_in,
+                                                rsp_identify_notmatch_suffix,
+                                                G_N_ELEMENTS (rsp_identify_notmatch_suffix)))
+diff --git a/libfprint/drivers/egismoc/egismoc.h b/libfprint/drivers/egismoc/egismoc.h
+index ef860d6..0029e77 100644
+--- a/libfprint/drivers/egismoc/egismoc.h
++++ b/libfprint/drivers/egismoc/egismoc.h
+@@ -49,10 +49,15 @@ G_DECLARE_FINAL_TYPE (FpiDeviceEgisMoc, fpi_device_egismoc, FPI, DEVICE_EGISMOC,
+ 
+ #define EGISMOC_MAX_ENROLL_STAGES_DEFAULT 10
+ #define EGISMOC_MAX_ENROLL_NUM 10
+-#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (10 * G_USEC_PER_SEC)
++/* 60 s: 21 touches with short breaks take longer than 10 s between touches (upstream waits forever) */
++#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (60 * G_USEC_PER_SEC)
+ 
+ #define EGISMOC_CONNECT_RESPONSE_PREFIX_SIZE 15
+ #define EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE 14
++/* ETU906Axx-E (1c7a:05d5) firmware appends a 17-byte result detail block (verify counters,
++ * e.g. "emf_verify ct = 37 vt = 0") directly before the status word of identify/check results,
++ * after MAC and ID when present. */
++#define EGISMOC_RESULT_DETAIL_SIZE 17
+ #define EGISMOC_ENROLL_STARTING_RESPONSE_PREFIX_SIZE 14
+ #define EGISMOC_LIST_RESPONSE_PREFIX_SIZE 14
+ #define EGISMOC_LIST_RESPONSE_SUFFIX_SIZE 2
