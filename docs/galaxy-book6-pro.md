@@ -1,6 +1,6 @@
 # Samsung Galaxy Book6 Pro no Linux
 
-Guia do que foi testado e funcionou no Galaxy Book6 Pro, escrito para quem **não** usa o Arkmos: Fedora (Workstation, KDE ou outra edição) e distribuições baseadas no Ubuntu. No Arkmos, tudo isto já vem na imagem (ver [PROJECT.md](../PROJECT.md) §10.1 e §35.2.5).
+Guia do que foi testado e funcionou no Galaxy Book6 Pro, escrito para quem **não** usa o Arkmos: Fedora (Workstation, KDE ou outra edição) e distribuições baseadas no Ubuntu. No Arkmos, tudo isto já vem na imagem (ver [PROJECT.md](../PROJECT.md) §10.1, §10.2 e §35.2.5).
 
 Cada item diz em que versões foi testado. Os comandos para Ubuntu não foram testados nesta máquina: são a tradução direta dos que funcionaram no Fedora e seguem o relato de quem testou num Book6 Ultra com Debian.
 
@@ -11,7 +11,7 @@ Cada item diz em que versões foi testado. Os comandos para Ubuntu não foram te
 | Som: alto-falantes, P2, HDMI | funciona com kernel ≥ 7.2.12 ou ≥ 7.3 | [2](#2-som) |
 | Microfone interno | funciona | [2](#2-som) |
 | Leitor de digital | funciona com uma libfprint compilada à parte | [3](#3-leitor-de-digital) |
-| Câmera | **não funciona ainda**: falta driver para o sensor | [4](#4-câmera) |
+| Câmera | funciona com um driver da comunidade, por DKMS | [4](#4-câmera) |
 
 ## Máquina testada
 
@@ -253,15 +253,81 @@ Atualizações da distribuição não mexem nessa biblioteca privada. Se um dia 
 
 ## 4. Câmera
 
-**Ainda não funciona.** O IPU7 carrega com o firmware certo (`intel/ipu/ipu7ptl_fw.bin`), mas o sensor é o SmartSens SC200PC (ACPI `SSLC2000`), e o kernel não tem driver para ele. O `dmesg` mostra `intel-ipu7: no subdev found in graph`, e a imagem fica preta. Os dispositivos `OVTI08F4` que aparecem no ACPI estão desligados (status 0) e não são a câmera.
+**Funciona com um driver da comunidade.** Testado no Fedora 45 (kernel 7.3.8, libcamera 0.7.2, PipeWire 1.6.12): Google Meet no Chrome com boa imagem na luz acesa, e o app Câmera do GNOME (Snapshot) com um ajuste (ver [4.4](#44-aplicativos)).
 
-Existem drivers da comunidade, ainda não testados aqui:
+O IPU7, o processador de câmera do Panther Lake, já carrega com o firmware certo (`intel/ipu/ipu7ptl_fw.bin`). O que falta no kernel é o driver do sensor, um SmartSens SC200PC (ACPI `SSLC2000`). Sem ele, o `dmesg` mostra `intel-ipu7: no subdev found in graph` e nenhum aplicativo acha câmera. Os dispositivos `OVTI08F4` que aparecem no ACPI estão desligados (status 0) e não são a câmera.
 
-- [z4ziggy/galaxybook6-camera](https://github.com/z4ziggy/galaxybook6-camera): o mais ativo, com instruções para Fedora;
-- [Liukskywalkerr/sc200pc-linux](https://github.com/Liukskywalkerr/sc200pc-linux);
-- [intel/ipu7-drivers#73](https://github.com/intel/ipu7-drivers/issues/73).
+O driver usado é o [z4ziggy/galaxybook6-camera](https://github.com/z4ziggy/galaxybook6-camera) (GPL-2.0), testado no commit `bf3cc93`. Ele tem duas partes:
 
-Os dois instalam um `ipu-bridge.ko` próprio por DKMS. Só um deles pode estar instalado de cada vez. Este guia será atualizado quando um deles for testado.
+- `sc200pc.ko`, o driver do sensor;
+- um `ipu-bridge.ko` no lugar do do kernel, com uma linha a mais, a que liga o `SSLC2000` ao IPU7. O código vem do kernel.org, na versão do seu kernel.
+
+**No Fedora, esse `ipu-bridge` não é igual ao do sistema.** O kernel do Fedora traz um patch próprio no `ipu-bridge` (sensores `OVTI01AB`, `OVTI5693` e `OVTID858` a mais e um cabeçalho diferente), e a versão do kernel.org não o tem. No Book6 funcionou assim no teste, com o kernel 7.3.8, e esses três sensores não estão neste notebook. Ainda assim, o módulo fica compilado contra um cabeçalho que não é o da fonte dele. O Arkmos compila o `ipu-bridge` a partir do pacote-fonte do kernel do Fedora; quem quiser fazer o mesmo encontra o caminho no `build_files/build-camera-sc200pc.sh` do repositório.
+
+A imagem sai do sensor em RAW e é processada pelo libcamera, na GPU, e não pelo processador de imagem da Intel. Funciona com qualquer aplicativo que use o PipeWire, mas granula com pouca luz, quando também cai de 30 para até 15 quadros por segundo. O mesmo autor mantém [outra versão](https://github.com/z4ziggy/galaxybook6-ultra-camera) que usa o processador da Intel e dá uma imagem melhor, mas depende de software fechado da Intel e de arquivos do driver da Samsung para Windows, e por enquanto é só para Ubuntu. Não foi testada aqui.
+
+Confira primeiro que o sensor é este:
+
+```bash
+cat /sys/bus/acpi/devices/SSLC2000:00/status   # 15 = SC200PC presente
+modinfo -n intel_ipu7                          # o kernel tem o IPU7
+```
+
+### 4.1 Instalar
+
+O projeto instala por DKMS, que recompila os módulos a cada kernel novo. O `make install` também instala, pelo `dnf` ou pelo `apt`, o DKMS, os headers do kernel, o libcamera e o plugin dele para o PipeWire. A compilação baixa o `ipu-bridge.c` do kernel.org, então precisa de rede.
+
+```bash
+git clone https://github.com/z4ziggy/galaxybook6-camera
+cd galaxybook6-camera
+sudo make install
+```
+
+No Fedora os pacotes são `dkms`, `kernel-devel`, `libcamera-tools`, `libcamera-ipa`, `libcamera-gstreamer` e `pipewire-plugin-libcamera`; no Ubuntu, `dkms`, `libcamera-tools`, `libcamera-ipa`, `gstreamer1.0-libcamera` e `pipewire-libcamera`. O `make install` para se outro pacote DKMS já instala um `ipu-bridge` ou um `sc200pc`: só um deles pode existir de cada vez.
+
+### 4.2 Secure Boot
+
+Com o Secure Boot ligado (`mokutil --sb-state`), o kernel só carrega módulo assinado por uma chave que o firmware conheça, e os dois módulos são compilados na sua máquina. O DKMS os assina com uma chave própria, que precisa ser registrada uma vez:
+
+- **Fedora:** o DKMS cria a chave em `/var/lib/dkms/mok.pub`. Registre com `sudo mokutil --import /var/lib/dkms/mok.pub`;
+- **Ubuntu:** a instalação do DKMS pede uma senha para o registro.
+
+No reboot seguinte aparece uma tela azul, o MOK Manager: *Enroll MOK* → *Continue* → *Yes*, a senha, e *Reboot*. **Use só letras minúsculas e números nessa senha:** a tela usa teclado americano, e acentos e `ç` não funcionam lá. Se a tela passar sem você escolher nada, o sistema sobe normalmente sem a chave; é só repetir o `mokutil --import`.
+
+Para conferir depois: `mokutil --test-key /var/lib/dkms/mok.pub` responde `is already enrolled`, embora também imprima um aviso sobre o keyring do kernel, sem importância. Sem a chave registrada, os módulos não carregam e nada avisa na tela: o `modprobe sc200pc` falha com `Key was rejected by service`, e o `dmesg` registra a recusa.
+
+### 4.3 Conferir
+
+Depois de reiniciar:
+
+```bash
+sudo dmesg | grep -i -E 'sc200pc|SSLC2000'   # "chip id 0x0b71" e "Found supported sensor SSLC2000:00"
+modinfo -n ipu_bridge                         # deve apontar para updates/, e não para kernel/
+cam -l                                        # "Internal front camera"
+```
+
+### 4.4 Aplicativos
+
+- **Chrome:** em `chrome://flags`, ative *PipeWire Camera support* e reinicie o Chrome. Testado no Google Meet.
+- **Firefox:** em `about:config`, `media.webrtc.camera.allow-pipewire` = `true`, e reinicie. Não testado aqui.
+- **Câmera do GNOME (Snapshot):** com o renderizador padrão do GTK, aparecem linhas horizontais coloridas na imagem. A imagem que sai da câmera está limpa: capturada no mesmo tamanho pelo PipeWire, ela vem sem defeito. Com o renderizador GL as linhas somem:
+
+  ```bash
+  flatpak run --env=GSK_RENDERER=gl org.gnome.Snapshot    # Flatpak
+  GSK_RENDERER=gl snapshot                                 # pacote do sistema
+  ```
+
+  Para ficar permanente no Flatpak: `flatpak override --user --env=GSK_RENDERER=gl org.gnome.Snapshot`.
+
+### 4.5 Para desfazer
+
+```bash
+cd galaxybook6-camera
+sudo make uninstall
+sudo reboot
+```
+
+Isso remove os dois módulos e o ajuste de imagem do libcamera, e o `ipu-bridge` original do kernel volta a valer.
 
 ## 5. Tela
 

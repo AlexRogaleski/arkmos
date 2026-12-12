@@ -108,9 +108,25 @@ jobs:
           # Minúsculo: o dono é "AlexRogaleski", e o podman recusa maiúsculas.
           echo "IMAGE_REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
 
+      # A chave que assina os módulos da câmera do Book6 (PROJECT.md §10.2).
+      # Vai para o build como secret, que não fica em camada nenhuma. Sem ela a
+      # imagem sai sem a câmera e a verificação acusa; a publicação nem começa.
       - name: Construir imagem
+        env:
+          ARKMOS_MOK_KEY: ${{ secrets.ARKMOS_MOK_KEY }}
         run: |
-          podman build \
+          secret=()
+          if [ -n "${ARKMOS_MOK_KEY}" ]; then
+            chave="${RUNNER_TEMP}/arkmos-mok.priv"
+            (umask 077; printf '%s\n' "${ARKMOS_MOK_KEY}" > "${chave}")
+            secret=(--secret "id=arkmos_mok_key,src=${chave}")
+          elif [ "${PUBLICAR}" = true ]; then
+            echo "::error::publicação sem o secret ARKMOS_MOK_KEY: a imagem sairia sem a câmera do Book6"
+            exit 1
+          else
+            echo "::warning::sem o secret ARKMOS_MOK_KEY: a imagem sai sem a câmera do Book6"
+          fi
+          podman build "${secret[@]}" \
             --build-arg BASE_IMAGE="${BASE_IMAGE}" \
             --build-arg ARKMOS_VERSION="${{ steps.tags.outputs.version }}" \
             --build-arg ARKMOS_COMMIT="${{ steps.tags.outputs.commit }}" \
@@ -119,6 +135,7 @@ jobs:
             --tag "${IMAGE}:${FEDORA_MAJOR}" \
             --tag "${IMAGE}:latest" \
             .
+          rm -f "${RUNNER_TEMP}/arkmos-mok.priv"
 
       # Camadas por conteúdo, para o 'bootc upgrade' baixar só o que mudou.
       # Antes da verificação, que examina a imagem que vai ao registry. O plano

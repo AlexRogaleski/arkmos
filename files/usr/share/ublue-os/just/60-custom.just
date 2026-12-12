@@ -33,6 +33,32 @@ arkmos-apply-defaults:
     echo "O que você já tinha editado ficou como estava."
     echo "Saia da sessão e entre de novo para o shell reler a configuração."
 
+# Registra no firmware a chave que assina os módulos do Arkmos (câmera do Galaxy Book6)
+arkmos-enroll-module-key:
+    #!/usr/bin/bash
+    set -euo pipefail
+    # Com Secure Boot, o kernel só carrega módulo assinado por chave que o
+    # firmware conheça. Os módulos da câmera do Book6 são assinados com a do
+    # Arkmos (PROJECT.md §10.2); ela entra uma vez por máquina, no MOK.
+    cert=/usr/share/arkmos/mok/arkmos-mok.der
+    if ! mokutil --sb-state 2>/dev/null | grep -q enabled; then
+        echo "Secure Boot desligado: o kernel carrega os módulos sem a chave. Nada a fazer."
+        exit 0
+    fi
+    # O mokutil sai com erro por um aviso sobre o keyring; vale o texto.
+    estado=$(mokutil --test-key "$cert" 2>&1 || true)
+    if grep -q 'already enrolled' <<<"$estado"; then
+        echo "A chave do Arkmos já está registrada."
+        exit 0
+    fi
+    echo "Escolha uma senha temporária, que só vale no próximo boot."
+    echo "Use letras minúsculas e números: a tela do MOK usa teclado americano."
+    echo
+    sudo mokutil --import "$cert"
+    echo
+    echo "Reinicie. Na tela azul (MOK Manager): Enroll MOK → Continue → Yes,"
+    echo "a senha que você escolheu, e Reboot."
+
 # Cria, lista ou remove sites como aplicativos, sem barras (add NOME URL [ICONE] | remove NOME | list)
 [positional-arguments]
 arkmos-webapp *ARGS:

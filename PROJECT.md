@@ -566,6 +566,43 @@ Numa máquina sem o leitor, o `fprintd` continua com a libfprint do Fedora.
 
 O que este leitor exige está escrito, fora do Arkmos, em [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md), para quem usa outro Fedora ou uma distribuição baseada no Ubuntu.
 
+## 10.2 Câmera do Galaxy Book6
+
+```text
+/usr/lib/modules/<kernel>/updates/sc200pc.ko      driver do sensor, compilado e
+/usr/lib/modules/<kernel>/updates/ipu-bridge.ko   assinado no build
+/usr/share/libcamera/ipa/simple/sc200pc.yaml      ajuste de imagem do libcamera
+/usr/share/arkmos/mok/arkmos-mok.der              certificado da chave de módulos
+ujust arkmos-enroll-module-key                    registra a chave no firmware
+```
+
+A câmera do Book6 é um sensor SmartSens SC200PC (ACPI `SSLC2000`) no IPU7, o processador de câmera do Panther Lake. O kernel tem o driver do IPU7 (em staging) e o firmware dele, mas não o do sensor: sem ele, o `intel-ipu7` registra `no subdev found in graph` e nenhum aplicativo acha câmera.
+
+**O driver é o da comunidade**, o [z4ziggy/galaxybook6-camera](https://github.com/z4ziggy/galaxybook6-camera) (GPL-2.0), no commit `bf3cc93`. São dois módulos: o `sc200pc`, cuja sequência de registradores veio do driver da Samsung para Windows, e o `ipu-bridge` do kernel com uma linha a mais, a do `SSLC2000`, sem a qual o IPU7 não liga o sensor. A imagem sai do sensor em RAW, e quem a processa é o *software ISP* do libcamera, na GPU; o PipeWire a entrega aos aplicativos como uma câmera comum. O mesmo autor mantém uma variante pelo processador de imagem da Intel, com imagem melhor em pouca luz, mas ela depende da HAL de câmera da Intel e de arquivos do driver da Samsung, e por isso não entra numa imagem pública. O outro driver da comunidade, o [Liukskywalkerr/sc200pc-linux](https://github.com/Liukskywalkerr/sc200pc-linux), segue o mesmo caminho; os dois substituem o `ipu-bridge`, então só um pode existir.
+
+**Compilado no build, e não por DKMS.** O DKMS compila na máquina, a cada kernel novo, dentro de um `/usr` gravável, o que uma imagem bootc não tem. O estágio `camera-builder` do `Containerfile` roda o `build_files/build-camera-sc200pc.sh` contra o kernel da imagem:
+
+1. instala o `kernel-devel` exatamente da versão do `kernel-core` da base, do espelho ou, se ele já não o tiver, do Koji;
+2. baixa o driver no commit fixado;
+3. monta o `ipu-bridge.c` a partir do **pacote-fonte do kernel do Fedora**, e não do kernel.org: o tarball, mais o patch do Fedora aplicado só aos dois arquivos do `ipu-bridge`. O Fedora modifica esse driver (três sensores a mais, `OVTI01AB`, `OVTI5693` e `OVTID858`, e um cabeçalho diferente, que o driver do IPU7 também usa). A primeira versão do build usava a fonte do kernel.org, como o projeto faz, e foi a verificação abaixo que mostrou a diferença. O script confere que o `ipu-bridge.h` resultante é idêntico ao do `kernel-devel`;
+4. acrescenta o `SSLC2000`, compila os dois módulos e confere que o `ipu-bridge` novo conhece exatamente os sensores do original, mais o `SSLC2000`;
+5. assina os dois, e os instala em `updates/`, que o `depmod` procura antes do diretório do kernel. O build confere que o `ipu_bridge` resolvido é o de `updates/`.
+
+Quando o kernel ganhar o `SSLC2000` no `ipu-bridge`, o script avisa e usa o original; quando ganhar o driver do sensor, os dois saem.
+
+**Assinatura: a chave de módulos do Arkmos.** Com Secure Boot, o kernel só carrega módulo assinado por uma chave que o firmware conheça, e o lockdown do Fedora não abre exceção. A base do Universal Blue tem a chave dela para os akmods, mas a parte privada é deles. O Arkmos tem a própria, criada em 2026-12-12 (`CN=Arkmos kernel module signing`, RSA 3072, válida até 2126, com o uso de assinatura de módulo do kernel):
+
+- o certificado público fica no repositório e na imagem, em `/usr/share/arkmos/mok/arkmos-mok.der`;
+- a chave privada **nunca** entra no repositório nem numa camada. Fica no secret `ARKMOS_MOK_KEY` do GitHub e, na máquina de quem constrói, em `~/.config/arkmos/mok/arkmos-mok.priv` (ou no caminho de `ARKMOS_MOK_KEY`). O `just build` e o CI a passam ao build como secret do `podman build` (`--secret id=arkmos_mok_key`), que só existe durante aquele `RUN`. O script confere que a chave é a do certificado;
+- **sem a chave, o estágio não entrega nada**, com um aviso, e o `just check` reprova. Um `ipu-bridge` sem assinatura em `updates/` seria pior que nenhum: com Secure Boot, ele substituiria o original e não carregaria, e derrubaria a câmera de qualquer notebook com IPU, e não só a do Book6. No CI, a publicação nem começa sem o secret;
+- cada máquina registra a chave uma vez no MOK: `ujust arkmos-enroll-module-key` faz o `mokutil --import`, e no reboot seguinte o MOK Manager pede a confirmação. A senha temporária deve ser só de letras e números: a tela usa teclado americano.
+
+Perder a chave privada significa criar outra e registrá-la de novo em cada máquina. Vazá-la permitiria assinar módulos que essas máquinas carregariam: a cópia local fica só para o dono (`0600`) e deve ir para o backup.
+
+**Os aplicativos.** O Chrome usa a câmera pelo PipeWire com *PipeWire Camera support* ligado em `chrome://flags`. O Snapshot (Câmera do GNOME) desenha linhas horizontais coloridas por cima da imagem com o renderizador padrão do GTK; com `GSK_RENDERER=gl` elas somem. A imagem em si está limpa: capturada pelo PipeWire no mesmo tamanho, sem defeito. O defeito é do renderizador do GTK com a GPU, e não do driver.
+
+Testado no notebook em 2026-12-12, primeiro com `bootc usr-overlay` e depois a partir da imagem (seção 35.2.6). Os avisos do libcamera sobre o `sc200pc` (sem propriedades estáticas, sem *sensor helper*) são esperados: o banco de sensores dele não conhece este, e ele usa valores padrão. O caminho para outras distribuições, por DKMS, está em [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md).
+
 ---
 
 # 11. Localização
@@ -1842,6 +1879,8 @@ Vale lembrar que 2.8 limita o **uso** do software GeForce/Titan ao hardware que 
 
 **A libfprint do leitor de digital** (seção 10.1) é compilada no build a partir de um fork, e não vem de pacote. Ela é LGPL-2.1-or-later. A fonte é pública (o fork num commit fixado, mais o patch guardado neste repositório), e a imagem leva em `/usr/share/licenses/libfprint-etu906/` o `COPYING`, o patch e um `SOURCE` com o endereço e o commit.
 
+**Os módulos da câmera do Book6** (seção 10.2) são GPL-2.0, compilados no build: o driver do sensor de um repositório público num commit fixado, e o `ipu-bridge` do pacote-fonte do kernel do Fedora, com uma linha a mais. A imagem leva em `/usr/share/licenses/galaxybook6-camera/` a licença e um `SOURCE` com o endereço, o commit e a versão do pacote-fonte.
+
 ### O caso do VS Code
 
 É o único componente cuja licença trata de distribuição em termos restritivos. O EULA embarcado na própria imagem (`/usr/share/code/resources/app/LICENSE.rtf`) diz:
@@ -2290,6 +2329,7 @@ arkmos/
 │   ├── render-artwork.sh          splash de boot e wallpaper padrão
 │   ├── install-dux-i18n.sh        Dux em português (commits fixados)
 │   ├── dux-i18n/                  catálogos de tradução do Dux
+│   ├── build-camera-sc200pc.sh    módulos da câmera do Book6, compilados e assinados
 │   └── libfprint-etu906/          patch do leitor de digital 1c7a:05d5 (sha256)
 │
 └── files/                         copiado para dentro da imagem
@@ -2457,7 +2497,8 @@ Instalação em hardware real, e o que o uso diário mostrou depois dela:
 Galaxy Book6 Pro, depois da instalação (seção 35.2.6):
 
 - o `%post` do kickstart tira o `nomodeset`, que o Anaconda copiava da linha de boot da mídia e que deixava a sessão com a tela preta (seção 31);
-- leitor de digital `1c7a:05d5`, com uma libfprint própria só para ele, `fprintd` e a digital no `sudo` (seção 10.1).
+- leitor de digital `1c7a:05d5`, com uma libfprint própria só para ele, `fprintd` e a digital no `sudo` (seção 10.1);
+- câmera: o driver do sensor SC200PC e o `ipu-bridge` com ele, compilados no build e assinados com a chave de módulos do Arkmos, mais o `ujust arkmos-enroll-module-key` (seção 10.2).
 
 Troca do shell, do Noctalia 5.0.1 para o Dux 2.1.2 (seções 8.2 e 8.3), testada antes numa branch:
 
@@ -2694,7 +2735,12 @@ microfone interno      "Microphones" (hw:sofsoundwire,4), entrada padrão; grava
 leitor de digital      reconhecido, 21 etapas de cadastro, SDCP verificado,
                        dedo cadastrado aceito, outro dedo recusado, sudo pela
                        digital. Testado com usr-overlay, antes da imagem
-câmera                 como na live: sem driver para o SC200PC
+câmera                 com o driver da comunidade, compilado e assinado com a
+                       chave do Arkmos: sensor reconhecido (chip id 0x0b71),
+                       imagem no Google Meet. Testado com usr-overlay e depois
+                       a partir da imagem: módulos de updates/, assinados pela
+                       chave do Arkmos, e a câmera no 'cam -l' sem nada
+                       instalado à mão
 ```
 
 - **O `nomodeset` ficou no sistema instalado.** O Anaconda o copia da linha de boot do instalador. O login aparece, pelo framebuffer do firmware, e a sessão do niri fica preta depois da senha. Corrigido aqui com `rpm-ostree kargs --delete=nomodeset` e, para as próximas mídias, no `%post` (seção 31). Ainda não se sabe por que o instalador não sobe sem ele.
@@ -2732,7 +2778,7 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 1. Se o travamento antes do assistente voltar num primeiro boot em VM, abrir **View → serial0** antes de fechar a janela (seção 30).
 2. Gerar uma ISO nova e ensaiar em VM a correção do fstab e da compressão: depois de instalar, `findmnt -M /sysroot` com `compress=zstd:1` e `systemctl --failed` vazio.
 3. **Galaxy Book6 Pro**: instalado em 2026-12-11 (seção 35.2.6). Cada item abaixo é testado primeiro com `bootc usr-overlay`, que dá um `/usr` gravável até o reboot, e só entra no `Containerfile` se funcionar. O que funcionar também vai para o [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md), para quem não usa o Arkmos.
-4. Book6, **câmera**: escolher um dos drivers da comunidade para o SC200PC e decidir como ele entra numa imagem imutável. Precisa ser compilado no build, contra o kernel da imagem (akmods/kmod), porque DKMS não funciona aqui. Os dois projetos instalam um `ipu-bridge.ko` próprio, então só um deles pode entrar.
+4. Book6, **câmera**: na imagem (seção 10.2), compilada e assinada no build. Conferida a partir da imagem local. Falta cadastrar o secret `ARKMOS_MOK_KEY` no GitHub antes da próxima publicação. Acompanhar o upstream: com o `SSLC2000` no `ipu-bridge` e um driver do sensor no kernel, os dois módulos saem.
 5. Book6, **digital**: na imagem (seção 10.1), conferido no notebook a partir da imagem local: o leitor sem o `usr-overlay`, a tela de bloqueio do Noctalia pelo dedo e pela senha, o `sudo` pelo dedo e caindo na senha, e o leitor depois de suspender. Com o Dux, a tela de bloqueio foi refeita (seção 35.2.6); a opção de digital no login também foi testada, e pede a senha do chaveiro logo depois (seção 10.1). A economia de energia do leitor (`ID_AUTOSUSPEND`, que o patch põe no hwdb do upstream) ficou de fora até ser testada. Acompanhar a [issue #899](https://gitlab.freedesktop.org/libfprint/libfprint/-/work_items/899): com o leitor no upstream, a biblioteca própria sai.
 6. Book6, **microfone interno**: resolvido pelo `alsa-ucm` 1.2.16.1 da base (seção 35.2.6). Nada a fazer.
 7. Book6, **PSR no kernel 7.3.8** (seção 35.2.6): a cada kernel novo, testar sem o `xe.enable_psr=0` (no GRUB, `e`, e apagar o argumento só naquele boot). Sem riscos, o argumento sai da máquina.

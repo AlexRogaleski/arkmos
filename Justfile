@@ -15,9 +15,21 @@ publicado := "ghcr.io/alexrogaleski/arkmos:45"
 default:
     @just --list
 
+# A chave que assina os módulos da câmera do Book6 (PROJECT.md §10.2) fica
+# fora do repositório. Sem ela, a imagem sai sem a câmera, e o 'check' acusa.
+mok_key := env("ARKMOS_MOK_KEY", home_directory() / ".config/arkmos/mok/arkmos-mok.priv")
+
 [doc("Constrói a imagem local")]
 build:
-    podman build \
+    #!/usr/bin/env bash
+    set -euo pipefail
+    secret=()
+    if [ -r "{{ mok_key }}" ]; then
+        secret=(--secret id=arkmos_mok_key,src="{{ mok_key }}")
+    else
+        echo "aviso: sem a chave de módulos em {{ mok_key }}; a câmera do Book6 fica de fora" >&2
+    fi
+    podman build "${secret[@]}" \
         --build-arg BASE_IMAGE="{{ base }}" \
         --build-arg ARKMOS_VERSION="dev" \
         --build-arg ARKMOS_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
