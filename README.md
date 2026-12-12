@@ -16,7 +16,7 @@ O objetivo não é publicar uma distribuição. É que a configuração da máqu
 | Camada | Componentes |
 | --- | --- |
 | Base | Fedora 45 bootc sobre o [Universal Blue](https://universal-blue.org), Btrfs, SELinux enforcing |
-| Desktop | [niri](https://github.com/niri-wm/niri) (compositor), [Noctalia](https://github.com/noctalia-dev/noctalia) (shell), [Noctalia Greeter](https://github.com/noctalia-dev/noctalia-greeter) (login), Nautilus, Discos, gerenciador de compactação |
+| Desktop | [niri](https://github.com/niri-wm/niri) (compositor), [Dux](https://github.com/duxlabs-dev/dux-shell) (shell), [Dux Greeter](https://github.com/duxlabs-dev/dux-greeter) (login), [Dux Files](https://github.com/duxlabs-dev/dux-files), [Dux Calendar](https://github.com/duxlabs-dev/dux-calendar), Discos |
 | Terminal | [foot](https://codeberg.org/dnkl/foot), zsh com configuração própria, [starship](https://starship.rs), JetBrains Mono Nerd Font, btop |
 | Desenvolvimento | VS Code, Docker CE + compose, Podman, Distrobox, [mise](https://mise.jdx.dev), Git, GitHub CLI, Neovim, lazygit, lazydocker |
 | Aplicativos | Flatpaks do Flathub, instalados sozinhos no primeiro boot e mantidos pela lista da imagem: Chrome, OnlyOffice, Papers, Loupe, Showtime e outros |
@@ -113,6 +113,6 @@ just run-vm                 # sobe a VM; ssh na porta 2222 do host
 
 O Arkmos parte das imagens do [Universal Blue](https://universal-blue.org), o projeto por trás de Bluefin, Aurora e Bazzite. A parte mais difícil de uma imagem bootc para desktop — a pilha NVIDIA com módulos compilados e assinados, reconstruída a cada kernel — vem pronta de lá. Se este repositório é pequeno, é porque a base não é.
 
-Além deles: [Fedora Project](https://fedoraproject.org), [niri](https://github.com/niri-wm/niri), [Noctalia](https://github.com/noctalia-dev/noctalia), [greetd](https://kl.wtf/projects/greetd), [foot](https://codeberg.org/dnkl/foot), [starship](https://starship.rs), [lazygit e lazydocker](https://github.com/jesseduffield), [mise](https://mise.jdx.dev) e [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts).
+Além deles: [Fedora Project](https://fedoraproject.org), [niri](https://github.com/niri-wm/niri), [Dux](https://github.com/duxlabs-dev), [greetd](https://kl.wtf/projects/greetd), [foot](https://codeberg.org/dnkl/foot), [starship](https://starship.rs), [lazygit e lazydocker](https://github.com/jesseduffield), [mise](https://mise.jdx.dev) e [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts).
 
 Cada componente mantém a licença do seu projeto.
