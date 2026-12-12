@@ -540,7 +540,7 @@ c=$HOME/.config/niri/config.kdl
 grep -qx 'include "/etc/niri/config.kdl"' "$c"
 niri validate -c "$c" >/dev/null 2>&1 || { echo "não valida sem os arquivos do Dux"; niri validate -c "$c"; exit 1; }
 mkdir -p $HOME/.config/niri/dms
-for f in outputs binds layout alttab windowrules cursor input; do
+for f in outputs binds layout alttab windowrules cursor input animations wpblur; do
     grep -q "\"dms/$f.kdl\"" "$c" || { echo "a config não inclui dms/$f.kdl"; exit 1; }
     : > "$HOME/.config/niri/dms/$f.kdl"
 done
@@ -582,6 +582,7 @@ assert json.load(open(c["customThemeFile"]))["dark"]["surface"] == "#1a1b26", "t
 for k in ("acLockTimeout", "batteryLockTimeout", "acMonitorTimeout", "batteryMonitorTimeout"):
     assert c[k] > 0, k + " zerado: a tela não bloqueia nem apaga"
 assert c["lockBeforeSuspend"] is True, "suspende sem bloquear"
+assert c["enableFprint"] is True, "a tela de bloqueio não aceita a digital"
 assert not any(c[k] for k in ("matugenTemplateNiri", "matugenTemplateFoot")), "tema por cima da config da imagem"
 assert any(r["pattern"] == "spotify" and r["action"] == "ignore" for r in c["notificationRules"]), "o Spotify notifica cada música"
 assert os.path.getsize(s["wallpaperPath"]) > 0
@@ -812,7 +813,7 @@ check "componentes de uso diário presentes" \
 check "lançador, painel, sessão e bloqueio nos atalhos do Dux" \
     run sh -c '
         dms="spawn \"dms\" \"ipc\" \"call\""
-        for b in "Mod+D|spotlight\" \"toggle" "Mod+N|control-center\" \"toggle" \
+        for b in "Mod+D|spotlight\" \"toggle" "Mod+N|notifications\" \"toggle" "Mod+A|control-center\" \"toggle" \
                  "Mod+Shift+E|powermenu\" \"toggle" "Super+Alt+L|lock\" \"lock"; do
             grep -F "    ${b%%|*} " /etc/niri/config.kdl | grep -qF "$dms \"${b#*|}\"" \
                 || { echo "${b%%|*} não chama o Dux"; exit 1; }

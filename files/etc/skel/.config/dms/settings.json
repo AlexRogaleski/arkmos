@@ -13,6 +13,12 @@
   "batteryLockTimeout": 600,
   "batteryMonitorTimeout": 660,
   "lockBeforeSuspend": true,
+  "blurEnabled": true,
+  "blurBorderEnabled": true,
+  "blurStrength": 157,
+  "popupTransparency": 0.5,
+  "foregroundLayerTransparency": 0.35,
+  "enableFprint": true,
   "matugenTemplateNiri": false,
   "matugenTemplateFoot": false,
   "matugenTemplateVscode": false,
@@ -33,7 +39,8 @@
       "name": "Dock",
       "enabled": true,
       "position": 1,
-      "autoHide": true
+      "autoHide": true,
+      "transparency": 0.25
     }
   ]
 }

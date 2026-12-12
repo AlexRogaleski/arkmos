@@ -444,7 +444,8 @@ binds {
     // diretório de exports estar no PATH da sessão.
     Mod+B hotkey-overlay-title="Abrir o navegador: Chrome" { spawn "flatpak" "run" "com.google.Chrome"; }
     // Arkmos: notificações, Wi-Fi, Bluetooth e som, no painel do Dux.
-    Mod+N hotkey-overlay-title="Abrir a central de controle" { spawn "dms" "ipc" "call" "control-center" "toggle"; }
+    Mod+N hotkey-overlay-title="Abrir as notificações" { spawn "dms" "ipc" "call" "notifications" "toggle"; }
+    Mod+A hotkey-overlay-title="Abrir a central de controle" { spawn "dms" "ipc" "call" "control-center" "toggle"; }
     // Arkmos: modo dos monitores (duplicar, estender, só um). O Fn+F7 emite
     // XF86Display ou Super+P, conforme o notebook; os dois abrem a mesma janela.
     Mod+P hotkey-overlay-title="Modo dos monitores" { spawn "arkmos-display"; }
