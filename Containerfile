@@ -5,6 +5,49 @@
 # ---------------------------------------------------------------------------
 ARG BASE_IMAGE="ghcr.io/ublue-os/base-main:45"
 
+# ---------------------------------------------------------------------------
+# Estágio de compilação: libfprint para o leitor de digital 1c7a:05d5
+# (Galaxy Book6; §10.1)
+#
+# O libfprint do Fedora não tem SDCP no driver egismoc, e este leitor exige.
+# Compila o fork com SDCP no commit testado, mais o patch da comunidade para
+# este firmware, conferido por SHA-256. Só o driver egismoc: a biblioteca
+# fica privada, carregada pelo fprintd apenas nas máquinas com o leitor.
+# ---------------------------------------------------------------------------
+FROM ${BASE_IMAGE} AS libfprint-builder
+
+ARG LIBFPRINT_ETU906_COMMIT="7a1bfc4b208c2f34a0a60ebe10edf5ddfffe235b"
+ARG LIBFPRINT_ETU906_PATCH_SHA256="66a572785e666c7f5969578521dafad7c9f4d6f04b191135513972ec0fcfc598"
+
+RUN dnf -y --setopt=install_weak_deps=False install \
+        meson gcc gcc-c++ git \
+        glib2-devel libgusb-devel openssl-devel json-glib-devel \
+        pixman-devel cairo-devel libgudev-devel systemd-devel
+
+COPY build_files/libfprint-etu906/galaxybook6-05d5.patch /tmp/galaxybook6-05d5.patch
+
+RUN echo "${LIBFPRINT_ETU906_PATCH_SHA256}  /tmp/galaxybook6-05d5.patch" | sha256sum -c - \
+    && git init --quiet /tmp/libfprint \
+    && git -C /tmp/libfprint remote add origin \
+        https://github.com/azishio/libfprint-fmv-etu906axx-e.git \
+    && git -C /tmp/libfprint fetch --quiet --depth=1 origin "${LIBFPRINT_ETU906_COMMIT}" \
+    && git -C /tmp/libfprint checkout --quiet FETCH_HEAD \
+    && cd /tmp/libfprint \
+    && git apply /tmp/galaxybook6-05d5.patch \
+    && meson setup build --prefix=/usr --buildtype=release \
+        -Ddrivers=egismoc -Dintrospection=false -Ddoc=false \
+        -Dudev_rules=disabled -Dudev_hwdb=disabled \
+    && meson compile -C build \
+    && meson test -C build --print-errorlogs \
+    && install -D -m 0755 build/libfprint/libfprint-2.so.2.0.0 \
+        /tmp/libfprint-root/usr/lib64/libfprint-etu906/libfprint-2.so.2.0.0 \
+    && ln -s libfprint-2.so.2.0.0 /tmp/libfprint-root/usr/lib64/libfprint-etu906/libfprint-2.so.2 \
+    && install -D -m 0644 COPYING /tmp/libfprint-root/usr/share/licenses/libfprint-etu906/COPYING \
+    && install -D -m 0644 /tmp/galaxybook6-05d5.patch \
+        /tmp/libfprint-root/usr/share/licenses/libfprint-etu906/galaxybook6-05d5.patch \
+    && printf 'https://github.com/azishio/libfprint-fmv-etu906axx-e\ncommit %s\n+ galaxybook6-05d5.patch\n' \
+        "${LIBFPRINT_ETU906_COMMIT}" > /tmp/libfprint-root/usr/share/licenses/libfprint-etu906/SOURCE
+
 FROM ${BASE_IMAGE}
 
 # Onde as imagens são publicadas, para a política de assinatura. Em
@@ -192,6 +235,23 @@ RUN dnf -y --setopt=install_weak_deps=False install \
 # falha de propósito quando o pacote vier corrigido, e aí o remendo sai.
 COPY build_files/patch-niri-session.sh /tmp/patch-niri-session.sh
 RUN bash /tmp/patch-niri-session.sh && rm -f /tmp/patch-niri-session.sh
+
+# Leitor de digital (§10.1): fprintd e o módulo PAM do Fedora, e a libfprint
+# privada do leitor 1c7a:05d5, que o fprintd só carrega onde ele existe (a
+# regra de udev e o drop-in estão em files/). O sudo aceita a digital antes
+# da senha. A tela de bloqueio do Dux tem pilha PAM própria para a digital, e
+# o login pela digital é opção do Dux (Configurações → Greeter), desligada:
+# o chaveiro só destrava com a senha.
+RUN dnf -y --setopt=install_weak_deps=False install \
+        fprintd \
+        fprintd-pam \
+    && dnf clean all
+
+COPY --from=libfprint-builder /tmp/libfprint-root/ /
+
+RUN sed -i '1a auth       sufficient   pam_fprintd.so max-tries=3 timeout=15' /etc/pam.d/sudo \
+    && test "$(sed -n 2p /etc/pam.d/sudo)" = 'auth       sufficient   pam_fprintd.so max-tries=3 timeout=15' \
+    && test "$(grep -c pam_fprintd /etc/pam.d/sudo)" = 1
 
 # Docker CE de verdade, não podman-docker (§15). O grupo docker vem de
 # /usr/lib/sysusers.d/arkmos-docker.conf, com GID dinâmico.

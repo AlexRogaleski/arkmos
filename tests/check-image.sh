@@ -119,6 +119,8 @@ check "systemd-analyze verify (units do Arkmos)" \
     /usr/lib/systemd/system/arkmos-login-fallback.service \
     /usr/lib/systemd/system/arkmos-flatpak-preinstall.service \
     /usr/lib/systemd/system/arkmos-numlock.service \
+    /usr/lib/systemd/system/arkmos-fprint-etu906.service \
+    /usr/lib/systemd/system/fprintd.service \
     /usr/lib/systemd/system/greetd.service
 
 # --- Localização -----------------------------------------------------------
@@ -198,6 +200,55 @@ check "conta do greeter criada também em máquina já instalada" \
       userdel greeter 2>/dev/null; ! getent passwd greeter >/dev/null || { echo "teste inválido"; exit 1; }
       systemd-sysusers >/dev/null 2>&1; getent passwd greeter >/dev/null \
         || { echo "o sysusers não cria a conta greeter"; exit 1; }'
+
+# --- Leitor de digital (§10.1) ----------------------------------------------
+
+# A libfprint privada precisa ser a do fork, com o ID do Galaxy Book6 e o
+# patch do firmware; a do sistema não pode ter sido trocada por ela.
+check "libfprint do leitor 1c7a:05d5 privada e com o patch" \
+    run python3 -c '
+import struct, sys
+d = open("/usr/lib64/libfprint-etu906/libfprint-2.so.2", "rb").read()
+if d.count(struct.pack("<II", 0x05d5, 0x1c7a)) != 1: sys.exit("sem o ID 1c7a:05d5")
+if b"Ignoring firmware log message" not in d: sys.exit("sem o patch do firmware ETU906")
+if b"LIBFPRINT_SDCP_EXPIRED_MODEL_SHA256" not in d: sys.exit("sem o SDCP do fork")
+s = open("/usr/lib64/libfprint-2.so.2", "rb").read()
+if b"Ignoring firmware log message" in s: sys.exit("a libfprint do sistema foi substituída")
+'
+
+# O SELinux nega ao fprintd_t ler o que não for lib_t, e o loader cai em
+# silêncio na libfprint do sistema: o leitor some sem erro nenhum.
+check "libfprint privada com o rótulo lib_t" \
+    run sh -c 'for f in /usr/lib64/libfprint-etu906 /usr/lib64/libfprint-etu906/libfprint-2.so.2.0.0; do
+        matchpathcon -n "$f" | grep -q ":lib_t:" || { echo "$f não é lib_t"; exit 1; }
+    done'
+
+# A cadeia: udev acha o leitor, a unit cria o link em /run e o drop-in do
+# fprintd o lê. O ambiente aponta para a libfprint e fixa o hash do certificado.
+check "fprintd liga a libfprint privada com o leitor" \
+    run sh -c 'rpm -q fprintd fprintd-pam >/dev/null || { echo "falta fprintd ou fprintd-pam"; exit 1; }
+      grep -q "ATTR{idProduct}==\"05d5\"" /usr/lib/udev/rules.d/70-arkmos-fprint-etu906.rules \
+        && grep -q "SYSTEMD_WANTS}+=\"arkmos-fprint-etu906.service\"" /usr/lib/udev/rules.d/70-arkmos-fprint-etu906.rules \
+        || { echo "a regra de udev não pede a unit"; exit 1; }
+      grep -q "/run/arkmos-fprintd-etu906.env" /usr/lib/systemd/system/arkmos-fprint-etu906.service \
+        || { echo "a unit não cria o link do ambiente"; exit 1; }
+      systemctl cat fprintd.service | grep -qx "EnvironmentFile=-/run/arkmos-fprintd-etu906.env" \
+        || { echo "o drop-in do fprintd não está ativo"; exit 1; }
+      env -i sh -c "set -a; . /usr/share/arkmos/fprintd-etu906.env; ldd /usr/libexec/fprintd" \
+        | grep -q "libfprint-2.so.2 => /usr/lib64/libfprint-etu906/" \
+        || { echo "com o ambiente, o fprintd não carrega a libfprint privada"; exit 1; }
+      grep -qx "LIBFPRINT_SDCP_EXPIRED_MODEL_SHA256=6af78bfe06cb6ab4ed18eac6d19c4b7d960663052d40fb2541dfba3a575591bb" \
+        /usr/share/arkmos/fprintd-etu906.env || { echo "hash do certificado ausente ou diferente"; exit 1; }'
+
+# Digital antes da senha só no sudo. O system-auth fica sem ela: o greetd o
+# usa, e o login precisa da senha para o chaveiro. A digital no login é opção
+# do Dux, que escreve o PAM do greetd quando ligada.
+check "digital no sudo, e fora do system-auth" \
+    run sh -c 'test "$(sed -n 2p /etc/pam.d/sudo)" = "auth       sufficient   pam_fprintd.so max-tries=3 timeout=15" \
+        || { echo "o sudo não tem a linha do pam_fprintd"; exit 1; }
+      test -e /usr/lib64/security/pam_fprintd.so || { echo "falta pam_fprintd.so"; exit 1; }
+      ! grep -q pam_fprintd /etc/authselect/system-auth \
+        || { echo "o system-auth passou a pedir a digital"; exit 1; }'
 
 # O systemd --user arranca antes de qualquer login shell e é quem inicia os
 # serviços da sessão. /etc/locale.conf não o alcança; environment.d sim.

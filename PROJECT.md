@@ -538,6 +538,42 @@ Os portais seguem listados explicitamente no `Containerfile` mesmo vindo da base
 
 **Claude Desktop: o Chromium não usa o chaveiro sob `niri`.** O Chromium escolhe onde guardar segredos pelo desktop que reconhece em `XDG_CURRENT_DESKTOP` (GNOME, KDE, XFCE e afins). `niri` não está na lista, e ele cai no `basic_text`, sem chaveiro. No Electron isso deixa o `safeStorage` indisponível, e o Flatpak do Claude Desktop (`com.anthropic.ClaudeDesktop`) não grava o token de login: pedia para entrar a cada abertura, com `backend=basic_text — session will not persist` no `main.log`, enquanto o chaveiro estava de pé e destravado. O conserto é um override só desse aplicativo, em `files/usr/share/arkmos/flatpak-overrides/com.anthropic.ClaudeDesktop`, copiado para `/var/lib/flatpak/overrides/` pelo `tmpfiles.d` do mesmo jeito que o global (seção 26.1): ele define `XDG_CURRENT_DESKTOP=niri:GNOME` dentro do sandbox. Os portais rodam no host e continuam vendo `niri`. A flag `--password-store=gnome-libsecret` faz o mesmo (conferida na máquina em 2026-12-07), mas só entra pela linha de comando, o que obrigaria a manter uma cópia do `.desktop`. Não é global de propósito: a variável muda o que cada aplicativo acha do desktop, então entra só onde o sintoma apareceu. O Claude não está na lista de preinstall; sem ele instalado o override não faz nada.
 
+## 10.1 Leitor de digital
+
+```text
+fprintd, fprintd-pam                              do Fedora
+/usr/lib64/libfprint-etu906/                      libfprint do leitor 1c7a:05d5, compilada no build
+/usr/lib/udev/rules.d/70-arkmos-fprint-etu906.rules
+/usr/lib/systemd/system/arkmos-fprint-etu906.service
+/usr/lib/systemd/system/fprintd.service.d/50-arkmos-etu906.conf
+/usr/share/arkmos/fprintd-etu906.env
+/etc/pam.d/sudo                                   pam_fprintd antes da senha
+```
+
+O `fprintd` e o `pam_fprintd` são os do Fedora e servem a qualquer leitor que a libfprint do sistema conheça. O resto existe por causa do leitor do Galaxy Book6 Pro, o Egis ETU906Axx-E (`1c7a:05d5`, seção 35.2.5).
+
+**A libfprint do Fedora não serve para ele, e não é por falta do ID.** O driver `egismoc` do upstream (1.94.100) não implementa SDCP, e este leitor exige. Funciona com o fork [azishio/libfprint-fmv-etu906axx-e](https://github.com/azishio/libfprint-fmv-etu906axx-e), que traz o SDCP da MR do upstream, mais um patch da comunidade para este firmware ([gist](https://gist.github.com/Anzeroth/6c48b26c390cef810d9142d710c9e063)). O patch acrescenta o ID, descarta as linhas de log que o firmware escreve no endpoint de interrupção (milhares por cadastro; sem o patch, a primeira vira erro de protocolo), aceita o bloco de 17 bytes que ele acrescenta às respostas de verificação e aumenta para 60 s a espera pelo dedo. O estágio `libfprint-builder` compila o fork no commit `7a1bfc4`, confere o SHA-256 do patch guardado em `build_files/libfprint-etu906/` e roda os testes do projeto, entre eles o `egismoc` e o `fpi-sdcp`. Só o driver `egismoc` é compilado.
+
+**A biblioteca é privada, e só vale onde o leitor existe.** Trocar a libfprint do sistema por um fork baseado na 1.94.9 deixaria os outros leitores com drivers mais antigos, e esta tem só um driver. Por isso ela fica em `/usr/lib64/libfprint-etu906`, e a ligação é feita em três passos:
+
+1. a regra de udev reconhece o `1c7a:05d5` e pede o `arkmos-fprint-etu906.service`;
+2. a unit cria em `/run` um link para o `fprintd-etu906.env`;
+3. o drop-in do `fprintd` lê esse arquivo como `EnvironmentFile`, com `-`, que o ignora quando ele não existe.
+
+Numa máquina sem o leitor, o `fprintd` continua com a libfprint do Fedora.
+
+**O certificado do sensor venceu.** O certificado de modelo gravado no chip (`CN=Secure BIO Sensor`, emitido pela `Windows Hello 2096ADCC CA 2021` da Microsoft) vale até 2026-01-24. O fork recusa certificado vencido, a menos que ele seja fixado pelo hash em `LIBFPRINT_SDCP_EXPIRED_MODEL_SHA256`. O hash (`6af78bfe…91bb`) é o mesmo no Book6 Pro daqui e no Book6 Ultra do gist: é do modelo, e não de cada aparelho. Ele está no `fprintd-etu906.env`. As assinaturas do modelo e do aparelho continuam sendo verificadas, e uma verificação boa termina em `SDCP AuthorizedIdentity verified successfully`.
+
+**O SELinux esconde o erro.** No teste, a biblioteca copiada com `cp -a` manteve o rótulo do container de build, e o `fprintd_t` não pôde lê-la. O loader não falha: carrega a libfprint do sistema, e o leitor some com `No devices available`. Só o `avc: denied` no journal mostra a causa. Na imagem, os arquivos ficam com `lib_t` pelo caminho, e o `just check` confere.
+
+**Onde a digital vale:**
+
+- **`sudo`**: `auth sufficient pam_fprintd.so max-tries=3 timeout=15`, inserida pelo `Containerfile` logo depois do `#%PAM-1.0`. Com o dedo errado ou sem leitor, cai na senha.
+- **Tela de bloqueio do Noctalia**: ela fala com o `fprintd` pelo D-Bus, ao lado da senha (`[lockscreen] fingerprint`, ligado por padrão). Não usa o PAM para isso.
+- **Login: não.** O `with-fingerprint` do authselect poria a digital no `system-auth`, que o greetd usa, e a tela de bloqueio do Noctalia também, pelo serviço `login`. O Noctalia Greeter não tem fluxo de digital: o PAM ficaria esperando o dedo antes de olhar a senha. E o login pela digital não destrava o chaveiro, que precisa da senha. O `just check` confere que o `system-auth` continua sem o `pam_fprintd`.
+
+O que este leitor exige está escrito, fora do Arkmos, em [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md), para quem usa outro Fedora ou uma distribuição baseada no Ubuntu.
+
 ---
 
 # 11. Localização
@@ -1868,6 +1904,8 @@ E 2.7 fecha o resto: fora do que é expressamente concedido, não há distribui�
 
 Vale lembrar que 2.8 limita o **uso** do software GeForce/Titan ao hardware que o usuário possui. É limitação para quem usa, não para quem distribui, e não muda a decisão.
 
+**A libfprint do leitor de digital** (seção 10.1) é compilada no build a partir de um fork, e não vem de pacote. Ela é LGPL-2.1-or-later. A fonte é pública (o fork num commit fixado, mais o patch guardado neste repositório), e a imagem leva em `/usr/share/licenses/libfprint-etu906/` o `COPYING`, o patch e um `SOURCE` com o endereço e o commit.
+
 ### O caso do VS Code
 
 É o único componente cuja licença trata de distribuição em termos restritivos. O EULA embarcado na própria imagem (`/usr/share/code/resources/app/LICENSE.rtf`) diz:
@@ -2133,6 +2171,7 @@ autopart --nohome --type=btrfs          ← esquema nosso, disco escolhido na te
 network --device=link --bootproto=dhcp --onboot=on --activate
 %post: devolve locale.conf e vconsole.conf de /usr/etc (seção 35.2.2)
        tira a linha de / do fstab, compress=zstd:1 no rootflags (seção 6)
+       tira o nomodeset que veio da linha de boot da mídia
        bootc switch --mutate-in-place --transport registry \
            --enforce-container-sigpolicy <imagem>
 ```
@@ -2142,6 +2181,12 @@ Ao receber um kickstart próprio, o builder deixa de gerar particionamento e red
 Por isso a receita `just iso` termina extraindo os kickstarts da ISO pronta (com o `7z`), montando o conteúdo na ordem de execução e conferindo: que o `%include` do builder está no topo, que o **último** `bootc switch` exige a assinatura, o `--type=btrfs`, a correção do fstab e da compressão, a linha `ostreecontainer` e uma única linha de `autopart`. Procurar a flag em qualquer lugar não bastaria: com a ordem invertida, ela estaria no kickstart e a deployment nasceria sem ela. É a única parte da instalação que o `just check` não alcança, e um erro aqui só apareceria com o disco da máquina já apagado.
 
 O `autopart` fica, e o `clearpart` sai: sem ele o spoke de destino fica incompleto e o Anaconda para na tela de seleção de disco, que é onde essa decisão pertence — mantendo o esquema (Btrfs, sem `/home` separado) declarado por nós.
+
+O `%post` também tira o `nomodeset` da entrada de boot. Quando a mídia só sobe com ele — foi o caso do Galaxy Book6 Pro (seção 35.2.5) —, o Anaconda o copia para o sistema instalado, como faz com outros argumentos da linha de boot do instalador. Instalado, o sistema chega à tela de login pelo framebuffer do firmware, mas a sessão do niri precisa do driver de vídeo, e a tela fica preta depois da senha. Sem KMS o desktop do Arkmos não funciona em máquina nenhuma, então tirá-lo sempre é seguro. Numa máquina já instalada com ele:
+
+```bash
+sudo rpm-ostree kargs --delete=nomodeset
+```
 
 O módulo de localização do Anaconda vem **desligado** no `anaconda-iso` do builder (ligados por padrão: Network, Payloads, Security, Services, Storage, Users). Sem ele, `lang` e `keyboard` não valem nem para o próprio instalador: ele abre em inglês, com teclado us, e o seletor de layout no topo não troca nada — por isso a instalação de 2026-09-23 não aplicou idioma, teclado e fuso. O `iso-config.toml` o liga em `[customizations.installer.modules]`, e o instalador abre em português e em ABNT2. O preço, que o `%post` corrige, está na seção 35.2.2.
 
@@ -2288,6 +2333,9 @@ arkmos/
 ├── PROJECT.md                     arquitetura e decisões
 ├── .gitignore
 │
+├── docs/
+│   └── galaxy-book6-pro.md        o que o Book6 exige, para outras distribuições
+│
 ├── .github/
 │   ├── workflows/build.yml        build, verificação, publicação, assinatura
 │   └── assets/logo.png            logo do README, gerada por 'just logo'
@@ -2303,7 +2351,8 @@ arkmos/
 │   ├── papirus-folders.sh         pastas do Papirus em violeta
 │   ├── patch-niri-session.sh      lista de variáveis no import-environment
 │   ├── trim-ujust.sh              recorta o menu do ujust
-│   └── render-artwork.sh          splash de boot e wallpaper padrão
+│   ├── render-artwork.sh          splash de boot e wallpaper padrão
+│   └── libfprint-etu906/          patch do leitor de digital 1c7a:05d5 (sha256)
 │
 └── files/                         copiado para dentro da imagem
     ├── etc/
@@ -2324,7 +2373,9 @@ arkmos/
         │   ├── bootc/install/     filesystem raiz
         │   ├── environment.d/     locale e XDG_DATA_DIRS do systemd --user
         │   ├── bootc/kargs.d/     argumentos de kernel
-        │   ├── systemd/system/    firstboot, preinstall de Flatpaks, Num Lock, drop-ins
+        │   ├── systemd/system/    firstboot, preinstall de Flatpaks, Num Lock, leitor de
+        │   │                      digital, drop-ins
+        │   ├── udev/rules.d/      leitor de digital 1c7a:05d5
         │   ├── systemd/system-preset/  sshd desligado
         │   ├── sysusers.d/        grupo docker
         │   └── tmpfiles.d/        conteúdo de /var
@@ -2337,6 +2388,7 @@ arkmos/
         ├── share/arkmos/
         │   ├── noctalia-greeter*.toml  tela de login e sua aparência inicial
         │   ├── starship.toml      prompt
+        │   ├── fprintd-etu906.env ambiente do fprintd para o leitor 1c7a:05d5
         │   └── zsh/               configuração do shell, em módulos
         └── share/plymouth/themes/arkmos/
                                    tema do splash (arte gerada no build)
@@ -2458,6 +2510,11 @@ Instalação em hardware real, e o que o uso diário mostrou depois dela:
 - aplicativos: Editor de Texto do GNOME, Ignition, papéis de parede do Fedora, Warehouse e Thunderbird fora (o e-mail é o Hylki, de repositório próprio, na conta); sites como aplicativos sem barras, com `ujust arkmos-webapp`; `just check-flatpaks` (seção 25);
 - publicação semanal no sábado e tentativas repetidas no push para o GHCR; comentários do código enxutos, com o raciocínio no PROJECT.md (seções 28.2 e 29).
 - base no Fedora 45: o kmscon fora da imagem e o getty de volta nos consoles de texto (seção 12.3); o PAM do greetd, agora em `/usr/lib/pam.d`, conferido onde estiver (seção 10).
+
+Galaxy Book6 Pro, depois da instalação (seção 35.2.6):
+
+- o `%post` do kickstart tira o `nomodeset`, que o Anaconda copiava da linha de boot da mídia e que deixava a sessão com a tela preta (seção 31);
+- leitor de digital `1c7a:05d5`, com uma libfprint própria só para ele, `fprintd` e a digital no `sudo` (seção 10.1).
 
 Fecha com o teste na sala de aula: projetor pelo `Fn+F7` e a rede com o MAC cadastrado.
 ---
@@ -2646,6 +2703,50 @@ celular por USB no Nautilus (MTP) e LocalSend recebendo arquivos
 
 Remoção de Flatpak retirado da lista: não precisa de ensaio. O `flatpak preinstall` registra em `/var/lib/flatpak/repo/config` (`xa.preinstalled`) o que **ele** instalou, e só remove o que está ali e saiu da lista da imagem. O que a pessoa instala por conta própria nunca entra nesse registro e nunca é removido; e o que ela desinstala da lista não volta.
 
+## 35.2.5 Galaxy Book6 Pro, em live (2026-12-11)
+
+O novo alvo, antes de apagar o Windows: Samsung Galaxy Book6 Pro (NP960XJG-LG1BR, Core Ultra série 3 Panther Lake, Arc B390, BIOS `PAMB.2.6.76.376` no teste e `PAMB.2.7.77.377` na instalação, subsystem PCI `144d:c1de`). O teste foi feito no Fedora 45 Workstation Live, que tem a mesma base, o mesmo firmware e o mesmo PipeWire do Arkmos, mas que **precisa ser uma respin** (`dl.fedoraproject.org/pub/alt/live-respins/`). A ISO oficial fica no kernel do lançamento (7.2.11), que tem uma regressão no som deste notebook. A respin `F45-WORK-x86_64-LIVE-20261201` já vem com o 7.3.6, o mesmo kernel da imagem.
+
+```text
+som (kernel 7.3.6)      funciona: 4 alto-falantes (2 woofers + 2 tweeters), P2,
+                        microfone interno, HDMI
+câmera                  não funciona: o sensor não tem driver no kernel
+leitor de digital       não funciona: não está no libfprint
+```
+
+- **Som.** SoundWire com codec Cirrus CS42L45 e quatro amplificadores CS35L57. A placa sobe como `Samsung-GalaxyBook6Pro`. O firmware dos amplificadores para este modelo (`cirrus/cs35l57-b2-dsp1-misc-144dc1de*`) já está no `linux-firmware`, e a calibração vem da NVRAM da BIOS, por isso sobrevive à remoção do Windows. O microfone interno (`hw:0,4`) grava, mas o perfil UCM só o expõe como "Jack Microphone". No 7.2.11 a placa não sobe e aparece `ASoC: CODEC DAI cs35l56-ot25 not registered`: uma regressão do stable, corrigida no 7.2.12 e no 7.3.0 ([thesofproject/linux#5984](https://github.com/thesofproject/linux/issues/5984));
+- **Câmera.** O IPU7 carrega com o firmware `ipu7ptl_fw.bin`, mas o sensor é o SmartSens SC200PC (ACPI `SSLC2000`, status 15), e o kernel não tem driver para ele: `intel-ipu7: no subdev found in graph`, e a imagem sai preta. Os `OVTI08F4` que também aparecem no ACPI estão desligados (status 0). Existem drivers fora da árvore, feitos pela comunidade para o Book6 ([z4ziggy/galaxybook6-camera](https://github.com/z4ziggy/galaxybook6-camera), [Liukskywalkerr/sc200pc-linux](https://github.com/Liukskywalkerr/sc200pc-linux), [intel/ipu7-drivers#73](https://github.com/intel/ipu7-drivers/issues/73)). O lacre da câmera aparece como `Samsung Galaxy Book Camera Lens Cover`;
+- **Digital.** Leitor Egis/LighTuning `1c7a:05d5` (ETU906Axx-E), match-on-chip, que não está no libfprint nem na lista de "conhecidos sem suporte" do hwdb. Um patch da comunidade acrescenta o ID ao driver `egismoc`, com as mesmas flags do `05b1`, e diz que funciona ([gist](https://gist.github.com/Anzeroth/6c48b26c390cef810d9142d710c9e063), [omarchy#12351](https://github.com/omacom/omarchy/issues/12351)). Isso não foi conferido. Além disso, a imagem não traz `fprintd`, `fprintd-pam` nem `libfprint`.
+
+Antes de apagar o Windows: a BIOS foi atualizada (a Samsung só distribui pelo Windows), as digitais do Windows Hello foram removidas (ficam guardadas no chip do leitor) e os drivers foram exportados com `pnputil /export-driver` para um pendrive, caso algum driver da comunidade precise de arquivos do driver do Windows.
+
+## 35.2.6 Galaxy Book6 Pro, instalado (2026-12-11)
+
+Instalado pela ISO, com `nomodeset` na linha de boot do instalador. Imagem `45.20261205.154`, kernel 7.3.6.
+
+```text
+vídeo                  xe, eDP-1 em 2880x1800 a 120 Hz, depois de tirar o nomodeset
+som                    placa Samsung-GalaxyBook6Pro, como na live
+microfone interno      "Microphones" (hw:sofsoundwire,4), entrada padrão; gravação
+                       pelo PipeWire com pico de -15 dBFS e média de -36 dBFS.
+                       O nome certo já vem do alsa-ucm 1.2.16.1
+leitor de digital      reconhecido, 21 etapas de cadastro, SDCP verificado,
+                       dedo cadastrado aceito, outro dedo recusado, sudo pela
+                       digital. Testado com usr-overlay, antes da imagem
+câmera                 como na live: sem driver para o SC200PC
+```
+
+- **O `nomodeset` ficou no sistema instalado.** O Anaconda o copia da linha de boot do instalador. O login aparece, pelo framebuffer do firmware, e a sessão do niri fica preta depois da senha. Corrigido aqui com `rpm-ostree kargs --delete=nomodeset` e, para as próximas mídias, no `%post` (seção 31). Ainda não se sabe por que o instalador não sobe sem ele.
+- **Tela de login maior que o desktop.** Não é resolução: o greeter roda em 2880x1800, mas calcula a própria escala pela densidade da tela, limitada a 2, e o niri usa 1,5. Ele adota a escala do desktop pelo sync, que o Noctalia só dispara quando a aparência muda. Resolvido com o botão de sincronizar das configurações. É estado da máquina, como o layout da tela de bloqueio (seção 34, 0.10.0).
+- **Riscos coloridos na tela no kernel 7.3.8, por causa do PSR.** Apareceram depois de trocar para a imagem local, que veio com o kernel 7.3.8 da base nova, contra o 7.3.6 da imagem publicada. Nada do que mudou na imagem mexe em vídeo. Os riscos surgem ao mexer o mouse e em qualquer atualização parcial da tela. O kernel registra `Selective fetch area calculation failed in pipe A` uma vez por boot, também no 7.3.6, mas lá sem efeito visível. Entre as duas versões, o código de PSR que o `xe` compartilha com o `i915` mudou: o 7.3.7 trouxe `drm/i915/psr: Flush on cursor update also when not using Selective Fetch`, e o 7.3.8, `Clear CFF state on flip flush` e `Re-arm PSR after flush`. Qual deles causou não foi isolado. Os testes:
+  - desenhar o cursor sem o plano de hardware (`debug { disable-cursor-plane }` no niri) só diminuiu os riscos;
+  - `xe.enable_psr2_sel_fetch=0` piorou: a tela de login ficou preta, só com o cursor, embora o greeter tivesse desenhado o primeiro quadro. É o PSR congelado no último quadro;
+  - **`xe.enable_psr=0` resolveu.** Ficou nesta máquina com `rpm-ostree kargs --append=xe.enable_psr=0`, e não no `kargs.d`, que não sabe restringir um argumento a um modelo de hardware: desligaria o PSR, e a economia de energia da tela parada, em qualquer máquina. Sai com `--delete=xe.enable_psr=0` quando um kernel corrigir o PSR.
+
+  Os milhares de `Failed to import buffer for scan-out` do compositor do greeter não têm relação: aparecem igual nos boots em que o login funcionou, nos dois kernels.
+- **Splash de boot com cara de baixa resolução.** O Fedora traz `UseSimpledrmNoLuks=1`, e o Plymouth desenha no framebuffer do firmware. Além disso, a arte do tema é PNG em escala 1, ampliada numa tela HiDPI. Não investigado.
+- **Leitor de digital, o caminho do teste:** biblioteca compilada num container Fedora 45, o `fprintd` instalado com `bootc usr-overlay`, e o drop-in em `/run`. Três tropeços, que a imagem evita: o rótulo SELinux da cópia (seção 10.1), e o D-Bus e o polkit, que só enxergam o serviço e as ações do `fprintd` instalados com o sistema rodando depois de `ReloadConfig` e de reiniciar o `polkit`.
+
 ## 35.3 Não validado ainda
 
 ```text
@@ -2664,13 +2765,18 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 
 1. Se o travamento antes do assistente voltar num primeiro boot em VM, abrir **View → serial0** antes de fechar a janela (seção 30).
 2. Gerar uma ISO nova e ensaiar em VM a correção do fstab e da compressão: depois de instalar, `findmnt -M /sysroot` com `compress=zstd:1` e `systemctl --failed` vazio.
+3. **Galaxy Book6 Pro**: instalado em 2026-12-11 (seção 35.2.6). Cada item abaixo é testado primeiro com `bootc usr-overlay`, que dá um `/usr` gravável até o reboot, e só entra no `Containerfile` se funcionar. O que funcionar também vai para o [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md), para quem não usa o Arkmos.
+4. Book6, **câmera**: escolher um dos drivers da comunidade para o SC200PC e decidir como ele entra numa imagem imutável. Precisa ser compilado no build, contra o kernel da imagem (akmods/kmod), porque DKMS não funciona aqui. Os dois projetos instalam um `ipu-bridge.ko` próprio, então só um deles pode entrar.
+5. Book6, **digital**: na imagem (seção 10.1), conferido no notebook a partir da imagem local: o leitor sem o `usr-overlay`, a tela de bloqueio do Noctalia pelo dedo e pela senha, e o `sudo` pelo dedo e caindo na senha. Falta o leitor depois de suspender. A economia de energia do leitor (`ID_AUTOSUSPEND`, que o patch põe no hwdb do upstream) ficou de fora até ser testada. Acompanhar a [issue #899](https://gitlab.freedesktop.org/libfprint/libfprint/-/work_items/899): com o leitor no upstream, a biblioteca própria sai.
+6. Book6, **microfone interno**: resolvido pelo `alsa-ucm` 1.2.16.1 da base (seção 35.2.6). Nada a fazer.
+7. Book6, **PSR no kernel 7.3.8** (seção 35.2.6): a cada kernel novo, testar sem o `xe.enable_psr=0` (no GRUB, `e`, e apagar o argumento só naquele boot). Sem riscos, o argumento sai da máquina.
 
 ## Longo prazo
 
-3. Snapshots do `/var/home` e backup para fora da máquina — o rollback do sistema já vem do bootc (seção 6).
-4. Documentar recuperação.
-5. Revisar a política de atualização depois de um mês de uso real — hoje é o encenado automático herdado da base, documentado e verificado (seção 31.1).
-6. Estabilizar a versão 1.0.0.
+7. Snapshots do `/var/home` e backup para fora da máquina — o rollback do sistema já vem do bootc (seção 6).
+8. Documentar recuperação.
+9. Revisar a política de atualização depois de um mês de uso real — hoje é o encenado automático herdado da base, documentado e verificado (seção 31.1).
+10. Estabilizar a versão 1.0.0.
 
 ---
 

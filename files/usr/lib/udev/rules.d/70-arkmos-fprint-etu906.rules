@@ -1,0 +1,9 @@
+# Arkmos — leitor de digital Egis ETU906Axx-E (1c7a:05d5), do Galaxy Book6.
+#
+# A libfprint do Fedora não tem este leitor. A imagem traz uma libfprint
+# própria para ele (PROJECT.md §10.1), e esta regra é o que a liga: só numa
+# máquina com o leitor o arkmos-fprint-etu906.service sobe e aponta o fprintd
+# para ela. Nas outras, o fprintd segue com a libfprint do sistema.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", \
+  ATTR{idVendor}=="1c7a", ATTR{idProduct}=="05d5", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="arkmos-fprint-etu906.service"

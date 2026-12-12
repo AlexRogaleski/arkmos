@@ -11,8 +11,9 @@
 #     assinatura. A receita 'iso' confere isso na ISO pronta.
 #   - @IMAGEM@ é trocado pela receita 'iso' pela imagem instalada.
 #
-# O %post devolve o /etc que o módulo de localização reescreve (§35.2.2) e leva
-# a compressão do fstab para o rootflags (§6).
+# O %post devolve o /etc que o módulo de localização reescreve (§35.2.2), leva
+# a compressão do fstab para o rootflags (§6) e tira o nomodeset que o Anaconda
+# copia da linha de boot da mídia (§31).
 #
 # O módulo de localização vem desligado no anaconda-iso do builder, e sem ele o
 # instalador ignora 'lang' e 'keyboard' e abre em inglês, com teclado us.
@@ -39,6 +40,7 @@ for entrada in /boot/loader/entries/*.conf; do
     grep -q '^options .*rootflags=' "$entrada"
     grep -q '^options .*compress=' "$entrada" ||
         sed -i '/^options / s/\\(rootflags=[^ ]*\\)/\\1,compress=zstd:1/' "$entrada"
+    sed -i '/^options / { s/ nomodeset / /g; s/ nomodeset$// }' "$entrada"
 done
 bootc switch --mutate-in-place --transport registry \
     --enforce-container-sigpolicy @IMAGEM@

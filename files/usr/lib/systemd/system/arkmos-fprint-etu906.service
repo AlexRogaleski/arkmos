@@ -1,0 +1,13 @@
+# Arkmos — liga a libfprint do leitor 1c7a:05d5 ao fprintd (PROJECT.md §10.1).
+#
+# Sem [Install]: quem pede esta unit é a regra 70-arkmos-fprint-etu906.rules,
+# quando o udev encontra o leitor. O link em /run é o EnvironmentFile do
+# drop-in do fprintd; sem ele, o '-' do drop-in o ignora.
+[Unit]
+Description=Arkmos: libfprint do leitor de digital 1c7a:05d5
+Before=fprintd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/ln -sf /usr/share/arkmos/fprintd-etu906.env /run/arkmos-fprintd-etu906.env
