@@ -2646,6 +2646,23 @@ celular por USB no Nautilus (MTP) e LocalSend recebendo arquivos
 
 Remoção de Flatpak retirado da lista: não precisa de ensaio. O `flatpak preinstall` registra em `/var/lib/flatpak/repo/config` (`xa.preinstalled`) o que **ele** instalou, e só remove o que está ali e saiu da lista da imagem. O que a pessoa instala por conta própria nunca entra nesse registro e nunca é removido; e o que ela desinstala da lista não volta.
 
+## 35.2.5 Galaxy Book6 Pro, em live (2026-12-11)
+
+O novo alvo, antes de apagar o Windows: Samsung Galaxy Book6 Pro (NP960XJG-LG1BR, Core Ultra série 3 Panther Lake, Arc B390, BIOS `PAMB.2.6.76.376`, subsystem PCI `144d:c1de`). O teste foi feito no Fedora 45 Workstation Live, que tem a mesma base, o mesmo firmware e o mesmo PipeWire do Arkmos, mas que **precisa ser uma respin** (`dl.fedoraproject.org/pub/alt/live-respins/`). A ISO oficial fica no kernel do lançamento (7.2.11), que tem uma regressão no som deste notebook. A respin `F45-WORK-x86_64-LIVE-20261201` já vem com o 7.3.6, o mesmo kernel da imagem.
+
+```text
+som (kernel 7.3.6)      funciona: 4 alto-falantes (2 woofers + 2 tweeters), P2,
+                        microfone interno, HDMI
+câmera                  não funciona: o sensor não tem driver no kernel
+leitor de digital       não funciona: não está no libfprint
+```
+
+- **Som.** SoundWire com codec Cirrus CS42L45 e quatro amplificadores CS35L57. A placa sobe como `Samsung-GalaxyBook6Pro`. O firmware dos amplificadores para este modelo (`cirrus/cs35l57-b2-dsp1-misc-144dc1de*`) já está no `linux-firmware`, e a calibração vem da NVRAM da BIOS, por isso sobrevive à remoção do Windows. O microfone interno (`hw:0,4`) grava, mas o perfil UCM só o expõe como "Jack Microphone". No 7.2.11 a placa não sobe e aparece `ASoC: CODEC DAI cs35l56-ot25 not registered`: uma regressão do stable, corrigida no 7.2.12 e no 7.3.0 ([thesofproject/linux#5984](https://github.com/thesofproject/linux/issues/5984));
+- **Câmera.** O IPU7 carrega com o firmware `ipu7ptl_fw.bin`, mas o sensor é o SmartSens SC200PC (ACPI `SSLC2000`, status 15), e o kernel não tem driver para ele: `intel-ipu7: no subdev found in graph`, e a imagem sai preta. Os `OVTI08F4` que também aparecem no ACPI estão desligados (status 0). Existem drivers fora da árvore, feitos pela comunidade para o Book6 ([z4ziggy/galaxybook6-camera](https://github.com/z4ziggy/galaxybook6-camera), [Liukskywalkerr/sc200pc-linux](https://github.com/Liukskywalkerr/sc200pc-linux), [intel/ipu7-drivers#73](https://github.com/intel/ipu7-drivers/issues/73)). O lacre da câmera aparece como `Samsung Galaxy Book Camera Lens Cover`;
+- **Digital.** Leitor Egis/LighTuning `1c7a:05d5` (ETU906Axx-E), match-on-chip, que não está no libfprint nem na lista de "conhecidos sem suporte" do hwdb. Um patch da comunidade acrescenta o ID ao driver `egismoc`, com as mesmas flags do `05b1`, e diz que funciona ([gist](https://gist.github.com/Anzeroth/6c48b26c390cef810d9142d710c9e063), [omarchy#12351](https://github.com/omacom/omarchy/issues/12351)). Isso não foi conferido. Além disso, a imagem não traz `fprintd`, `fprintd-pam` nem `libfprint`.
+
+Antes de apagar o Windows: a BIOS foi atualizada (a Samsung só distribui pelo Windows), as digitais do Windows Hello foram removidas (ficam guardadas no chip do leitor) e os drivers foram exportados com `pnputil /export-driver` para um pendrive, caso algum driver da comunidade precise de arquivos do driver do Windows.
+
 ## 35.3 Não validado ainda
 
 ```text
@@ -2664,13 +2681,17 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 
 1. Se o travamento antes do assistente voltar num primeiro boot em VM, abrir **View → serial0** antes de fechar a janela (seção 30).
 2. Gerar uma ISO nova e ensaiar em VM a correção do fstab e da compressão: depois de instalar, `findmnt -M /sysroot` com `compress=zstd:1` e `systemctl --failed` vazio.
+3. **Galaxy Book6 Pro** (seção 35.2.5): instalar pela ISO e repetir no sistema instalado o que a live mostrou. Cada item abaixo é testado primeiro com `bootc usr-overlay`, que dá um `/usr` gravável até o reboot, e só entra no `Containerfile` se funcionar.
+4. Book6, **câmera**: escolher um dos drivers da comunidade para o SC200PC e decidir como ele entra numa imagem imutável. Precisa ser compilado no build, contra o kernel da imagem (akmods/kmod), porque DKMS não funciona aqui. Os dois projetos instalam um `ipu-bridge.ko` próprio, então só um deles pode entrar.
+5. Book6, **digital**: `fprintd`, `fprintd-pam` e um `libfprint` com o ID `1c7a:05d5` no `egismoc`, mais o PAM do greeter e do `sudo`. Conferir primeiro se o upstream já aceitou o ID.
+6. Book6, **microfone interno** com o nome certo: o UCM do `sof-soundwire` para o cs42l45 só mostra "Jack Microphone" ([alsa-ucm-conf#934](https://github.com/alsa-project/alsa-ucm-conf/issues/934)).
 
 ## Longo prazo
 
-3. Snapshots do `/var/home` e backup para fora da máquina — o rollback do sistema já vem do bootc (seção 6).
-4. Documentar recuperação.
-5. Revisar a política de atualização depois de um mês de uso real — hoje é o encenado automático herdado da base, documentado e verificado (seção 31.1).
-6. Estabilizar a versão 1.0.0.
+7. Snapshots do `/var/home` e backup para fora da máquina — o rollback do sistema já vem do bootc (seção 6).
+8. Documentar recuperação.
+9. Revisar a política de atualização depois de um mês de uso real — hoje é o encenado automático herdado da base, documentado e verificado (seção 31.1).
+10. Estabilizar a versão 1.0.0.
 
 ---
 
