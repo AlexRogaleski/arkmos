@@ -48,6 +48,23 @@ RUN echo "${LIBFPRINT_ETU906_PATCH_SHA256}  /tmp/galaxybook6-05d5.patch" | sha25
     && printf 'https://github.com/azishio/libfprint-fmv-etu906axx-e\ncommit %s\n+ galaxybook6-05d5.patch\n' \
         "${LIBFPRINT_ETU906_COMMIT}" > /tmp/libfprint-root/usr/share/licenses/libfprint-etu906/SOURCE
 
+# ---------------------------------------------------------------------------
+# Estágio de compilação: câmera do Galaxy Book6 (sensor SC200PC no IPU7; §10.2)
+#
+# O driver do sensor da comunidade, no commit testado, e o ipu-bridge do kernel
+# com o sensor acrescentado, compilados contra o kernel da imagem e assinados
+# com a chave de módulos do Arkmos, que chega como secret do build. Sem a
+# chave, o estágio não entrega nada (ver o script).
+# ---------------------------------------------------------------------------
+FROM ${BASE_IMAGE} AS camera-builder
+
+ARG SC200PC_COMMIT="bf3cc93b86b628ca13144ab7df8773564adb4036"
+
+COPY files/usr/share/arkmos/mok/arkmos-mok.der /tmp/arkmos-mok.der
+COPY build_files/build-camera-sc200pc.sh /tmp/build-camera-sc200pc.sh
+RUN --mount=type=secret,id=arkmos_mok_key \
+    SC200PC_COMMIT="${SC200PC_COMMIT}" bash /tmp/build-camera-sc200pc.sh
+
 FROM ${BASE_IMAGE}
 
 # Onde as imagens são publicadas, para a política de assinatura. Em
@@ -252,6 +269,17 @@ COPY --from=libfprint-builder /tmp/libfprint-root/ /
 RUN sed -i '1a auth       sufficient   pam_fprintd.so max-tries=3 timeout=15' /etc/pam.d/sudo \
     && test "$(sed -n 2p /etc/pam.d/sudo)" = 'auth       sufficient   pam_fprintd.so max-tries=3 timeout=15' \
     && test "$(grep -c pam_fprintd /etc/pam.d/sudo)" = 1
+
+# Câmera do Galaxy Book6 (§10.2): o driver do sensor e o ipu-bridge com ele, em
+# updates/, que o depmod prefere ao diretório do kernel. Os módulos são
+# assinados com a chave do Arkmos; o certificado vai em
+# /usr/share/arkmos/mok/, para o 'ujust arkmos-enroll-module-key'.
+COPY --from=camera-builder /tmp/camera-root/ /
+RUN kver="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core)" \
+    && depmod -a "$kver" \
+    && if [ -e "/usr/lib/modules/$kver/updates/sc200pc.ko" ]; then \
+           modinfo -k "$kver" -n ipu_bridge | grep -q '/updates/ipu-bridge.ko$'; \
+       fi
 
 # Docker CE de verdade, não podman-docker (§15). O grupo docker vem de
 # /usr/lib/sysusers.d/arkmos-docker.conf, com GID dinâmico.

@@ -250,6 +250,31 @@ check "digital no sudo, e fora do system-auth" \
       ! grep -q pam_fprintd /etc/authselect/system-auth \
         || { echo "o system-auth passou a pedir a digital"; exit 1; }'
 
+# --- Câmera do Galaxy Book6 (§10.2) -----------------------------------------
+
+# Sem a chave de módulos no build, os módulos não entram: o aviso é este.
+# Assinatura de outra chave, ou nenhuma, e o Secure Boot recusa o módulo em
+# silêncio; o ipu-bridge do Fedora tem de ficar para trás, ou o sensor não liga.
+check "módulos da câmera assinados, para o kernel da imagem" \
+    run sh -c 'k=$(rpm -q --qf "%{VERSION}-%{RELEASE}.%{ARCH}" kernel-core)
+      d=/usr/lib/modules/$k/updates
+      test -e $d/sc200pc.ko || { echo "sem os módulos da câmera: a imagem foi construída sem a chave de módulos"; exit 1; }
+      serial=$(openssl x509 -inform DER -in /usr/share/arkmos/mok/arkmos-mok.der -noout -serial | cut -d= -f2)
+      for m in sc200pc ipu-bridge; do
+          test "$(modinfo -F vermagic $d/$m.ko | cut -d" " -f1)" = "$k" || { echo "$m.ko não é do kernel $k"; exit 1; }
+          test "$(modinfo -F sig_key $d/$m.ko | tr -d ":")" = "$serial" || { echo "$m.ko não é assinado pela chave do Arkmos"; exit 1; }
+      done
+      test "$(realpath "$(modinfo -k $k -n ipu_bridge)")" = "$d/ipu-bridge.ko" || { echo "o ipu_bridge carregado seria o do Fedora"; exit 1; }
+      modinfo -F alias $d/sc200pc.ko | grep -q SSLC2000 || { echo "o sc200pc não se liga ao SSLC2000"; exit 1; }
+      grep -aq SSLC2000 $d/ipu-bridge.ko || { echo "o ipu-bridge não conhece o SSLC2000"; exit 1; }'
+
+# A imagem sai do sensor em RAW; quem a processa é o libcamera, e quem a leva
+# aos aplicativos é o PipeWire.
+check "libcamera com o ajuste do sensor e o plugin do PipeWire" \
+    run sh -c 'rpm -q libcamera-ipa pipewire-plugin-libcamera >/dev/null || { echo "falta libcamera-ipa ou o plugin do PipeWire"; exit 1; }
+      grep -q blackLevel /usr/share/libcamera/ipa/simple/sc200pc.yaml || { echo "sem o ajuste do sc200pc"; exit 1; }
+      grep -q "^arkmos-enroll-module-key" /usr/share/ublue-os/just/60-custom.just || { echo "sem a receita que registra a chave"; exit 1; }'
+
 # O systemd --user arranca antes de qualquer login shell e é quem inicia os
 # serviços da sessão. /etc/locale.conf não o alcança; environment.d sim.
 check "LANG declarado para o systemd --user" \
