@@ -1,0 +1,11 @@
+{
+  "currentThemeName": "custom",
+  "currentThemeCategory": "custom",
+  "customThemeFile": "/usr/share/arkmos/dux/tokyo-night.json",
+  "clockFormat": "24h",
+  "cursorSettings": {
+    "theme": "Bibata-Modern-Ice",
+    "size": 24
+  },
+  "lockScreenShowWeather": false
+}

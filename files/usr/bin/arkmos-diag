@@ -106,7 +106,7 @@ else
     nok "VS Code: settings semeado" "ausente ou sem autoDetectColorScheme"
 fi
 
-pgrep -x noctalia >/dev/null && ok "noctalia rodando" || nok "noctalia rodando"
+systemctl --user --quiet is-active dms.service && ok "Dux rodando" || nok "Dux rodando"
 
 echo
 echo "Log de uma falha de login:"

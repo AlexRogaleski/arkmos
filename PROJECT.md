@@ -6,7 +6,7 @@ Sistema operacional pessoal e reprodutível baseado em Fedora bootc, desenvolvid
 > **Versão atual:** 0.10.0
 > **Base:** Universal Blue, Fedora 45 bootc
 > **Compositor:** Niri
-> **Shell do desktop:** Noctalia
+> **Shell do desktop:** Dux
 > **Bootloader atual de testes:** GRUB
 > **Filesystem:** Btrfs
 
@@ -33,7 +33,7 @@ bootc install / bootc upgrade
      ↓
 Sistema operacional
      ├── Niri
-     ├── Noctalia
+     ├── Dux
      ├── GTK/Qt
      ├── ferramentas de desenvolvimento
      ├── containers
@@ -55,7 +55,7 @@ Criar uma estação de trabalho Linux pessoal baseada em Fedora bootc, com confi
 - Utilizar Fedora bootc como base, através das imagens do Universal Blue.
 - Utilizar Btrfs como filesystem raiz.
 - Utilizar Niri como compositor Wayland.
-- Utilizar Noctalia como shell/desktop shell.
+- Utilizar Dux como shell/desktop shell.
 - Ter configuração personalizada do ambiente gráfico.
 - Utilizar português do Brasil como locale padrão.
 - Utilizar teclado brasileiro ABNT2.
@@ -167,7 +167,7 @@ Ambiente atual de desenvolvimento/teste:
                          │
                          ▼
               ┌─────────────────────┐
-              │  Noctalia Greeter   │
+              │ Dux Greeter (greetd)│
               └──────────┬──────────┘
                          │
                          ▼
@@ -177,7 +177,7 @@ Ambiente atual de desenvolvimento/teste:
                          │
                          ▼
               ┌─────────────────────┐
-              │      Noctalia       │
+              │         Dux         │
               └──────────┬──────────┘
                          │
             ┌────────────┼────────────┐
@@ -328,25 +328,26 @@ files/etc/niri/config.kdl
 
 Personalizações em relação à configuração de exemplo:
 
-- `spawn-at-startup "noctalia"` no lugar da Waybar;
-- `Mod+T` abre o Foot, e `Mod+E` o Nautilus — o `E` de *explorer*, o mesmo atalho do Windows e de boa parte dos desktops Linux;
-- `Mod+B` abre o Chrome e `Mod+N` a central de controle do Noctalia (notificações, Wi-Fi, Bluetooth, som);
-- `Mod+Shift+E` abre o menu de sessão do Noctalia (desligar, reiniciar, suspender, sair), no lugar do `quit` do niri, que continua no `Ctrl+Alt+Delete`;
-- `Mod+D` e `Mod+Space` abrem o lançador do Noctalia, e `Super+Alt+L` bloqueia a tela pelo Noctalia. A configuração de exemplo apontava para o fuzzel e o swaylock, dois programas à parte, e o lançador do Noctalia ficava sem atalho;
+- nenhum `spawn-at-startup` para o shell: o Dux sobe pelo `dms.service` (seção 8.2), e é ele também o agente polkit;
+- `Mod+T` abre o Foot, e `Mod+E` o Dux Files (`dfiles open --new-window`) — o `E` de *explorer*, o mesmo atalho do Windows e de boa parte dos desktops Linux;
+- `Mod+B` abre o Chrome, `Mod+N` as notificações do Dux e `Mod+A` a central de controle (Wi-Fi, Bluetooth, som). Até o Noctalia, o `Mod+N` abria a central, que lá incluía as notificações;
+- `Mod+Shift+E` abre o menu de sessão do Dux (desligar, reiniciar, suspender, sair), no lugar do `quit` do niri, que continua no `Ctrl+Alt+Delete`;
+- `Mod+D` e `Mod+Space` abrem o lançador do Dux, e `Super+Alt+L` bloqueia a tela pelo Dux. Os atalhos chamam o shell por IPC (`dms ipc call spotlight toggle`, `lock lock`, `control-center toggle`, `powermenu toggle`). A configuração de exemplo apontava para o fuzzel e o swaylock, dois programas à parte;
 - `Shift+Print` faz captura com anotação (seção 25);
 - `Mod` + botões laterais do mouse (voltar/avançar) trocam de coluna, como `Mod+←`/`Mod+→`: dá para alternar entre os programas só com o mouse, segurando o Super. Ligados direto como botões do mouse no niri, e não remapeados para setas, então sem o Super continuam voltar/avançar no navegador. Testado com um Attack Shark R1 em 2026-10-13;
 - anel de foco de 3 px, com gradiente do azul ao roxo de destaque do Tokyo Night, e cantos arredondados de 8 px em todas as janelas, com `clip-to-geometry` para o conteúdo ser recortado no mesmo raio — sem ele o arredondamento fica só na moldura e o conteúdo aparece quadrado nos cantos. A mesma regra tem `draw-border-with-background false`: por padrão o niri pinta o anel de foco como um retângulo sólido atrás da janela, e o terminal e o Nautilus, translúcidos, ficavam opacos justamente quando focados;
 - `prefer-no-csd` ligado;
 - assistentes pequenos abrem flutuando no centro, e não como coluna de meia tela: Conexões de rede, wdisplays, a janela do modo dos monitores (zenity), o assistente de impressão e a Calculadora. Os ids foram conferidos com `niri msg windows`, abrindo cada um — o do wdisplays e o do zenity não são os que o binário sugere (`wdisplays` e `zenity`, e não `network.cycles.wdisplays` e `org.gnome.Zenity`). Outro aplicativo entra com mais um `match`, na imagem ou no `~/.config/niri/local.kdl` da conta;
-- programas de uso longo abrem com a coluna maximizada (`open-maximized`, o mesmo estado do `Mod+F`), e não em meia tela: Chrome, VS Code, OnlyOffice e Hylki. É a maximização com gaps e barra do Noctalia, e não tela cheia; o `Mod+F` volta a coluna para a largura padrão. O do OnlyOffice é `ONLYOFFICE`, e não o id do Flatpak. Ele roda pelo XWayland e, com a barra de título própria (`titlebar=custom`, o padrão), desenha uma moldura com margem transparente por dentro da coluna, mesmo maximizado até as bordas; com "usar barra de título do sistema" (`titlebar=system` no `DesktopEditors.conf` da conta, semeado pelo `/etc/skel`, seção 26.1) ele ocupa a coluna inteira. O Hylki fica na conta (seção 25), mas a regra está na imagem: sem o aplicativo, ela simplesmente não casa com nada. Diálogos com janela própria abrem flutuando pela heurística do niri, e o `open-maximized` não os alcança;
-- o Nautilus tem opacidade 0,9, como o fundo do terminal. A diferença é que o `opacity` do niri vale para a janela inteira, texto e ícones inclusive, e não só para o fundo: deixar só o fundo translúcido dependeria de CSS do GTK, que o tema do Noctalia gerencia;
+- programas de uso longo abrem com a coluna maximizada (`open-maximized`, o mesmo estado do `Mod+F`), e não em meia tela: Chrome, VS Code, OnlyOffice e Hylki. É a maximização com gaps e barra do Dux, e não tela cheia; o `Mod+F` volta a coluna para a largura padrão. O do OnlyOffice é `ONLYOFFICE`, e não o id do Flatpak. Ele roda pelo XWayland e, com a barra de título própria (`titlebar=custom`, o padrão), desenha uma moldura com margem transparente por dentro da coluna, mesmo maximizado até as bordas; com "usar barra de título do sistema" (`titlebar=system` no `DesktopEditors.conf` da conta, semeado pelo `/etc/skel`, seção 26.1) ele ocupa a coluna inteira. O Hylki fica na conta (seção 25), mas a regra está na imagem: sem o aplicativo, ela simplesmente não casa com nada. Diálogos com janela própria abrem flutuando pela heurística do niri, e o `open-maximized` não os alcança;
+- as janelas do próprio Dux (`dev.duxlabs.shell`: a central de configurações e o bloco de notas) abrem flutuando, e o `swappy`, da captura com anotação, também;
 - dois `include optional=true` para a conta: `~/.config/niri/cursor.kdl`, que o `ujust arkmos-cursor` escreve, logo depois do bloco `cursor`, e `~/.config/niri/local.kdl` no fim, para ajustes próprios (atalhos, monitores) que vencem o resto. O `~/.config/niri/config.kdl` do skel inclui a configuração da imagem; um sem esse include a **substitui** inteira, e a conta deixa de receber as atualizações dela (seção 26.1).
+- o mesmo `config.kdl` do skel inclui, depois da imagem, o que a central de configurações do Dux grava em `~/.config/niri/dms/` (telas, atalhos, layout, alt-tab, regras de janela, cursor, entrada, animações e o papel de parede desfocado), todos com `optional=true` e por caminho relativo, porque o Dux não expande o `~`. O `colors.kdl` dele fica de fora: o anel de foco é o do Arkmos. O `just check` valida o skel sem esses arquivos e com eles.
 
 O terminal tem fundo levemente translúcido (`alpha=0.9` em `[colors-dark]`, declarado depois do include do tema para vencê-lo). A seção é `[colors-dark]`, e não `[colors]`: o foot 1.27 depreciou a segunda e abria imprimindo o aviso em cima do prompt; com `initial-color-theme=dark`, é a seção escura que vale. O `foot --check-config` sai com zero mesmo quando avisa de algo depreciado, então o `just check` reprova pela presença do aviso, e não pelo código de saída. O niri não desfoca o que está atrás, então o que aparece é o papel de parede; o `alpha-mode` fica no padrão, que aplica a translucidez só às células com a cor de fundo padrão, deixando texto selecionado e blocos coloridos sólidos.
 
 O `prefer-no-csd` faz o niri anunciar decoração do lado do servidor e desenhar ele mesmo a borda e o anel de foco. Sem ele, cada aplicativo desenha a própria barra de título com o tema que conseguir adivinhar — ver seção 9.
 
-O agente polkit (`polkit-mate-authentication-agent-1`) sobe pelo `spawn-at-startup` do niri, e não pelo autostart XDG: a entrada de autostart dele tem `OnlyShowIn=MATE`, que `XDG_CURRENT_DESKTOP=niri` não satisfaz, e ele nunca subiria sozinho. Sem agente, toda autorização falha sem mostrar janela nem erro.
+O agente polkit é o próprio Dux, que registra o dele ao subir. O `mate-polkit`, que até o Noctalia subia pelo `spawn-at-startup` do niri, saiu: dois agentes disputariam o registro e um dos dois falharia. Sem agente nenhum, toda autorização falha sem mostrar janela nem erro; o `just check` confere que sobra um só.
 
 Validação (roda no `just check` e no CI):
 
@@ -357,84 +358,73 @@ niri validate --config /etc/niri/config.kdl
 ## 8.2 Shell/Desktop Shell
 
 ```text
-Noctalia 5.0.1
+Dux 2.1.2 (DMS)          shell: barra, dock, lançador, central, notificações,
+                         papel de parede, bloqueio, agente polkit
+Dux Files 2.1.2          gerenciador de arquivos e seletor de arquivos (seção 25.1)
+Dux Calendar 2.1.2       agenda
+Dux Search 2.1.1         busca de arquivos do lançador
+Dux Greeter 2.1.2        tela de login (seção 8.3)
+quickshell 0.3.2, matugen 4.2.0
 ```
 
-A v5 é reescrita nativa em C++/Wayland: sem Qt, sem Quickshell, sem COPR, tudo em `/usr`. **Não usar a v4** (pacote `noctalia-shell`, baseada em Quickshell), que está sem manutenção upstream.
+O Dux é o DankMaterialShell (DMS) com outro nome, escrito em QML sobre o Quickshell. Os pacotes vêm dos COPRs do projeto (`duxlabs/dms` e `duxlabs/dux-repo`), declarados com `enabled=0` e ligados só no `dnf install` do build, com a versão fixada: a tradução depende dela (seção 11.2). Substituiu o Noctalia 5.0.1 em 2026-12 — ver a seção 34 para o histórico, e a 35.2 para o que ainda precisa ser revalidado no hardware.
 
-O pacote não entrega agente polkit próprio, então o `mate-polkit` continua necessário.
+Sobe pelo `dms.service` (unit de usuário do pacote, `WantedBy=graphical-session.target`, `Restart=on-failure`), habilitado para todo usuário com `systemctl --global enable`, junto com o `dcal.service` (agenda); o `dsearch.service` entra como `Wants`. Não sobe pelo `spawn-at-startup` do niri pelo mesmo motivo que levou o Noctalia a virar serviço: iniciado pelo niri, o shell ficava num scope junto com todo app aberto pelo lançador, e quando o OOM do kernel matou um processo do VSCode o systemd parou o scope inteiro, levando o shell junto. Um drop-in (`dms.service.d/`) acrescenta `OOMPolicy=continue`.
 
-Responsável por barra, dock, lançador, central de controle, notificações, wallpaper e tela de bloqueio.
-
-Sobe pelo `noctalia.service` (unit de usuário, `WantedBy=niri.service`, `Restart=on-failure`), e não pelo `spawn-at-startup` do niri. Iniciado pelo niri, ele ficava num `app-niri-noctalia-*.scope` junto com todo app aberto pelo lançador: quando o OOM do kernel matou um processo do VSCode, o systemd parou o scope inteiro (`OOMPolicy=stop`, o padrão) e o shell sumiu, com o niri e os outros apps de pé. O serviço resolve as duas pontas. O Noctalia volta sozinho se morrer, e o `launch_apps_as_systemd_services = true` (no `[shell]` do skel) passa a abrir cada app numa `app-*@*.service` própria, com `OOMPolicy=continue`. Essa opção só funciona com o Noctalia rodando como serviço do systemd de usuário; fora disso, ela registra um aviso e abre o app direto.
+O `dms` tem comandos que reescreveriam o `/etc` por cima da imagem e o tirariam do alcance das atualizações: `dms setup` e `dms greeter install`, `enable` e `uninstall`. A `/usr/share/dms/cli-policy.json` os bloqueia, com uma mensagem dizendo por quê, e o `just check` confere.
 
 ## 8.3 Login
 
 ```text
-greetd 0.10.3  +  Noctalia Greeter 1.5.0
+greetd 0.10.3  +  Dux Greeter 2.1.2 (dms-greeter), dentro de um niri próprio
 ```
 
-O greetd continua sendo o gerenciador; o que mudou foi o greeter. O Noctalia Greeter é gráfico, sobe um compositor wlroots próprio e foi escrito para acompanhar o Noctalia Shell — a tela de login usa a paleta que o shell publica, em vez de ter identidade própria.
+O greetd continua sendo o gerenciador; o greeter é o do Dux, escrito para acompanhar o shell: a tela de login usa o tema, o papel de parede e o relógio do desktop, levados pelo `dms-greeter sync`. Ele roda dentro de um niri dedicado, e não de um compositor próprio:
+
+```toml
+# /etc/greetd/config.toml
+[default_session]
+command = "/usr/bin/dms-greeter --command niri -C /etc/greetd/niri.kdl -c /usr/share/arkmos/dux/greeter"
+user = "greeter"
+```
+
+- `--command niri -C /etc/greetd/niri.kdl`: o niri da tela de login, com teclado `br` e Num Lock (sem isso o login nasce em `us`, e é a única tela do sistema onde não há retorno visual do que foi digitado), toque para clicar, o cursor Bibata e os cantos ativos desligados. O `dms-greeter` acrescenta a ele o comando que abre a interface. Como é o niri, a escala da tela de login é a que ele escolhe para o monitor, e não a do desktop;
+- `-c /usr/share/arkmos/dux/greeter`: a interface traduzida (seção 11.2), no lugar da que vem embutida no binário.
 
 `greetd-selinux` traz a política; sem ela o greetd esbarra no SELinux em modo enforcing.
 
-**A conta do greeter no Fedora chama-se `greetd`, não `greeter`.** Errar esse nome não produz erro de configuração: o greetd sobe, falha ao abrir a sessão, reinicia cinco vezes e termina em `start-limit-hit`. Como a unit tem `Conflicts=getty@tty1.service`, o getty já foi parado nesse ponto, e a vt1 fica preta com o cursor. Esse foi o sintoma que travou o primeiro teste em VM, e hoje existe uma verificação dedicada a ele.
+### A conta é `greeter`, e precisa existir também em máquina já instalada
 
-### Por que compilado, e não de pacote
+O Noctalia Greeter usava a conta `greetd`, a do pacote do Fedora. O Dux traz a dele, `greeter`, pelo `sysusers.d` do `dux-greeter`. Errar esse nome não produz erro de configuração: o greetd sobe, falha ao abrir a sessão, reinicia cinco vezes e termina em `start-limit-hit`. Como a unit tem `Conflicts=getty@tty1.service`, o getty já foi parado nesse ponto, e a vt1 fica preta com o cursor. O `just check` confere que a conta do `config.toml` existe.
 
-O greeter não é empacotado pelo Fedora. A documentação dele aponta o repositório Terra para Fedora 44, mas **foi verificado que o pacote não está lá** — só o shell. O único RPM existente é um snapshot de git num COPR de terceiro.
+Existir na imagem não basta. Quem troca para esta imagem com `bootc switch` já tem um `/etc/passwd`, que vence o dela, e o `systemd-sysusers.service` só roda quando o `/usr` é mais novo que o `/etc` (`ConditionNeedsUpdate`), o que num sistema ostree não acontece. O drop-in `systemd-sysusers.service.d/50-arkmos.conf` zera essa condição, e as contas de sistema que faltam são criadas a cada boot. O `just check` apaga a conta e confere que ela volta.
 
-Compilar mantém a política da seção 13.3: versão fixada, nada de snapshot. O estágio de compilação é separado justamente para os ~40 pacotes `-devel` não acabarem na imagem final — o que atravessa são 5 binários e alguns assets, **5,5 MB**, mais o `wlroots` de runtime. O commit é fixado, e não a tag, porque tag pode ser movida.
+A `greetd` continua existindo: é a conta do tuigreet, o caminho de recuperação.
 
-### O `-march=native` do upstream
+### Estado e aparência inicial
 
-Em `buildtype=release`, o `meson.build` do greeter acrescenta `-march=native -mtune=native`, e não há opção para desligar. O binário sai amarrado ao processador de quem compila — e quem compila a imagem publicada é o runner do GitHub, não esta máquina.
-
-O sintoma, na primeira imagem publicada testada em VM: a senha é aceita, a tela pisca e volta para o login. O greeter morre de **SIGILL** dentro de `GreetdClient::sendRequest`, na primeira coisa que faz ao autenticar; o greetd reinicia e nada na tela diz o motivo. O log registra `pam_unix(greetd:auth): conversation failed`, que parece senha errada e não é — o SSH autentica a mesma conta com a mesma senha.
-
-O que atrapalhou o diagnóstico: o `build fingerprint` que o greeter imprime é do código, não do binário, então ele é **igual** nas duas imagens; e o diff de pacotes entre as duas deployments mostrava apenas `code`, `ffmpeg`, `libde265` e `unibilium`. Tudo apontava para "a mesma coisa", e a diferença estava no código de máquina.
-
-A instrução que estoura é `vmovw`, de **AVX512-FP16**: 102 ocorrências no binário vindo do runner e nenhuma no compilado aqui. O Xeon do runner tem essa extensão; o i5-11300H (Tiger Lake), não. Os dois binários usam outras instruções de AVX-512 (`vpermi2b`, `vgf2p8affineqb`, `vmovdqa64`), mas essas o Tiger Lake executa — é só a de FP16 que falta.
-
-O build troca os dois flags por `-march=x86-64-v2 -mtune=generic` e confere, no `compile_commands.json`, que o compilador recebeu o flag certo e nenhum `-march=native`. Verificado no binário resultante: zero instruções de AVX-512, e o AVX2 que resta está apenas nas funções `*_x86_avx2` do wuffs, o decodificador de JPEG, que escolhe o caminho conforme o CPU em tempo de execução. Vale lembrar que este é o **único** componente compilado aqui: todo o resto vem de RPM do Fedora, já construído para a linha de base da distribuição.
-
-### A armadilha do usuário, de novo
-
-O `tmpfiles.d` que o upstream instala declara:
+O greeter guarda o estado em `/var/cache/dms-greeter`, onde o `dms-greeter sync` grava o tema e o papel de parede de quem o rodou. A imagem semeia dois arquivos pelo `tmpfiles.d`, com `C`, que copia só o que falta:
 
 ```text
-d /var/lib/noctalia-greeter 0750 greeter greeter -
+/usr/share/arkmos/dux/greeter-settings.json  →  /var/cache/dms-greeter/settings.json
+/usr/share/arkmos/dux/greeter-session.json   →  /var/cache/dms-greeter/session.json
 ```
 
-`greeter` de novo — e o próprio comentário deles avisa para sobrescrever quando o usuário difere. No Fedora isso falha, o diretório de estado não é criado e o greeter não tem onde gravar. O Zirconium registrou exatamente essa falha na issue #68, com outro greeter. O arquivo deles é removido no build e a declaração correta vive em `arkmos.conf`, que o `just check` valida resolvendo usuários de verdade.
+O primeiro traz o tema Tokyo Night da imagem, o relógio em 24 h, o cursor e o clima desligado na tela; o segundo, o papel de parede padrão e o modo escuro. Sem a semente, uma instalação nova abriria o login no tema padrão do Dux até alguém sincronizar. Um sync feito na máquina substitui os dois, e uma atualização da imagem não os desfaz.
 
-### Configuração
+**O rótulo SELinux.** O pacote declara para esse diretório o `cache_home_t`, que a política deixa o greeter gravar; criado por outro caminho, ele ficaria com o rótulo genérico, e a tela de login não conseguiria gravar o próprio estado — o mesmo problema que o Noctalia Greeter teve em `/var/lib` (seção 34). O build confere a regra do pacote com `matchpathcon`, e um `Z` no `tmpfiles.d` reaplica o rótulo a cada boot.
 
-```text
-/usr/share/arkmos/noctalia-greeter.toml   →   /var/lib/noctalia-greeter/greeter.toml
-```
+A conta do greeter tem o `xdg-desktop-portal` mascarado, reproduzindo o que o pacote do greetd faz para a `greetd`: um link para `/dev/null` em `~/.config/systemd/user/`, recriado pelo `tmpfiles.d` para sobreviver às atualizações.
 
-Entregue por `tmpfiles.d` com `C`, que copia só se o destino não existir: a imagem dá o padrão e uma edição feita na máquina sobrevive às atualizações. Em troca, mudança no template não alcança quem já tem o arquivo — para reaplicar, apagar o de `/var/lib` e reiniciar.
+### O PAM
 
-O que importa estar ali: `[session] default = "Niri"` (tem de casar com o `Name=` do `.desktop`), `[appearance] scheme = "Synced"` com `theme_mode = "dark"`, e **`[keyboard] layout = "br"`** — sem isso o login nasce em `us`, e é a única tela do sistema onde não há retorno visual do que foi digitado.
+O login passa pelo `/usr/lib/pam.d/greetd` do Fedora, que inclui o `system-auth`; nada a mudar. O chaveiro é destravado no login pelo `pam_gnome_keyring` (seção 10).
 
-### O PAM não precisa de patch aqui
-
-O script de setup do upstream aplica um patch em `/etc/pam.d/greetd` para acrescentar `pam_systemd.so`. **No Fedora é desnecessário**, e o script dá falso positivo porque faz grep literal sem seguir os `include`:
-
-```text
-/usr/lib/pam.d/greetd          session include system-auth → tem pam_systemd
-/usr/lib/pam.d/greetd-greeter  session optional pam_systemd.so (direto, do pacote)
-```
-
-O Fedora já entrega um PAM dedicado ao greeter. Nada a fazer.
+A digital no login é opção do Dux (Configurações → Greeter), desligada. Ligada, o `dms-greeter sync --auth` escreve o PAM do greetd com o `pam_fprintd`. Fica desligada porque o login pela digital não destrava o chaveiro (seção 10.1).
 
 ### Caminho de recuperação
 
-Se o greeter gráfico falhar, o `OnFailure` entrega um login de texto na vt1. O drop-in e a `arkmos-login-fallback.service` só servem juntos: um `OnFailure` apontando para unit inexistente é aceito em silêncio pelo systemd, e o `just check` confere as duas peças. O tuigreet permanece instalado, com os argumentos em `/usr/libexec/arkmos-greeter`: trocar uma linha no `config.toml` devolve um greeter que não depende de GPU nem de compositor.
-
-
-**O estado do greeter tem o rótulo SELinux do greetd.** O `/var/lib/noctalia-greeter` é criado pelo nosso `tmpfiles.d`, e a política do Fedora só conhece o `/var/lib/greetd` (`xdm_var_lib_t`): sem regra, o diretório ficava com o genérico `var_lib_t`. O greeter roda em `xdm_t` e grava o `sync.toml` escrevendo um temporário e renomeando por cima — e renomear por cima exige apagar o destino, o que a política nega em `var_lib_t`. Visto no journal do notebook em 2026-10-02 (`avc: denied { unlink } ... sync.toml`): a aparência do desktop parava de chegar ao login (seção 26.1). O Containerfile acrescenta a equivalência (`semanage fcontext -a -e /var/lib/greetd /var/lib/noctalia-greeter`), e um `Z` no `tmpfiles.d` reaplica o rótulo a cada boot, o que conserta também o diretório de uma máquina já instalada.
+Se o greeter gráfico falhar, o `OnFailure` entrega um login de texto na vt1. O drop-in e a `arkmos-login-fallback.service` só servem juntos: um `OnFailure` apontando para unit inexistente é aceito em silêncio pelo systemd, e o `just check` confere as duas peças. O tuigreet permanece instalado, com os argumentos em `/usr/libexec/arkmos-greeter`: trocar o `command` e o `user = "greetd"` no `config.toml` devolve um greeter que não depende de GPU nem de compositor.
 
 ## 8.4 Monitores
 
@@ -510,8 +500,9 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-gnome
 gnome-keyring
 gnome-keyring-pam
-mate-polkit
 ```
+
+O agente polkit é o do Dux (seção 8.1).
 
 Configuração:
 
@@ -569,8 +560,9 @@ Numa máquina sem o leitor, o `fprintd` continua com a libfprint do Fedora.
 **Onde a digital vale:**
 
 - **`sudo`**: `auth sufficient pam_fprintd.so max-tries=3 timeout=15`, inserida pelo `Containerfile` logo depois do `#%PAM-1.0`. Com o dedo errado ou sem leitor, cai na senha.
-- **Tela de bloqueio do Noctalia**: ela fala com o `fprintd` pelo D-Bus, ao lado da senha (`[lockscreen] fingerprint`, ligado por padrão). Não usa o PAM para isso.
-- **Login: não.** O `with-fingerprint` do authselect poria a digital no `system-auth`, que o greetd usa, e a tela de bloqueio do Noctalia também, pelo serviço `login`. O Noctalia Greeter não tem fluxo de digital: o PAM ficaria esperando o dedo antes de olhar a senha. E o login pela digital não destrava o chaveiro, que precisa da senha. O `just check` confere que o `system-auth` continua sem o `pam_fprintd`.
+- **Tela de bloqueio do Dux**: ela roda uma pilha PAM própria só para a digital (`pam_fprintd.so max-tries=1 timeout=90`, que vem no pacote), em paralelo à da senha. No Dux a opção vem desligada (`enableFprint`), e o `settings.json` do skel a liga; o `just check` confere. Conta que já existia liga em Configurações → Tela de bloqueio.
+- **Janelas de autorização do polkit**: o agente do Dux percebe o `pam_fprintd` na pilha do polkit e mostra o pedido do dedo. Como o `system-auth` não o tem, hoje elas pedem só a senha.
+- **Login: não, por padrão.** O `with-fingerprint` do authselect poria a digital no `system-auth`, que o greetd usa. O login pela digital não destrava o chaveiro, que precisa da senha. O Dux Greeter tem a opção (Configurações → Greeter, `greeterEnableFprint`), desligada: ligada, o `dms-greeter sync --auth` copia o PAM do greetd para `/etc/pam.d/greetd` com `auth sufficient pam_fprintd.so max-tries=2 timeout=10` no topo, e o login aceita o dedo e, depois de duas tentativas ou dez segundos, a senha. Testada no notebook em 2026-12-12: o login pelo dedo funciona, e logo depois o chaveiro pede a senha numa janela própria (`gcr-prompter`), porque sem a senha o `pam_gnome_keyring` não tem com que destravá-lo. A cópia em `/etc` também deixa de acompanhar o PAM da imagem: desligar a opção não basta para voltar, é preciso apagar o `/etc/pam.d/greetd`. O `just check` confere que o `system-auth` continua sem o `pam_fprintd`.
 
 O que este leitor exige está escrito, fora do Arkmos, em [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md), para quem usa outro Fedora ou uma distribuição baseada no Ubuntu.
 
@@ -629,7 +621,9 @@ Conta que já existe ganha as pastas no primeiro login depois da atualização.
 ## 11.2 O que continua em inglês
 
 - **Overlay de atalhos do niri.** O niri não tem tradução. Cada linha aceita um `hotkey-overlay-title`, e as ações que ele lista têm título em português na `config.kdl` — o `just check` barra ação sem título. O cabeçalho "Important Hotkeys" é fixo no binário. O overlay não abre sozinho no login (`skip-at-startup`); `Mod+Shift+/` o mostra.
-- **Noctalia Greeter.** Não tem mecanismo de tradução: "Type password", "Search users…", "Shut down", "Restart", "No users found" e mais uns poucos textos estão fixos no código. O Noctalia Shell, esse sim, tem `pt-BR`. **Decisão (2026-09-15): aceito em inglês.** Traduzir no build seria o primeiro patch em código de terceiro do projeto, a conferir a cada versão, por uns dez textos.
+- **Nada do Dux, desde a troca.** O shell, a tela de login, o Dux Files e o Dux Calendar estão em português, mas não pelo pacote. Os três últimos trazem a interface embutida no binário, só com o catálogo em inglês, e o do shell na 2.1.2 cobre 47% dos textos. O `build_files/install-dux-i18n.sh` baixa a interface de cada um no mesmo commit do pacote, junta o catálogo em português de `build_files/dux-i18n/` e a instala em `/usr/share/arkmos/dux/`; quem a usa é o `-c` do `config.toml` do greetd (seção 8.3) e as variáveis `DMS_SHELL_DIR`, `DFILES_SHELL_DIR` e `DANKCAL_SHELL_DIR` do `environment.d/30-arkmos-dux.conf`. O catálogo do shell vem do master (`e473533`, 97%), com o SHA-256 conferido. Numa versão nova dos pacotes o build falha até as versões e os commits do script serem atualizados e os textos novos traduzidos: um texto sem tradução aparece em inglês, sem aviso, e o `just check` confere que nenhum falta.
+
+Até a troca, o Noctalia Greeter ficava em inglês, por decisão (2026-09-15): não tinha mecanismo de tradução.
 
 ---
 
@@ -852,15 +846,15 @@ Isso vale em especial para configuração de shell, que é tentador importar pro
 Duas fontes, com papéis separados:
 
 ```text
-Adwaita Sans                  interface: Noctalia, janelas GTK, tela de login
+Google Sans Flex              interface: Dux, janelas GTK, tela de login
 JetBrains Mono Nerd Font 3.5.1  monoespaçada: terminal, editor, prompt, arte
 ```
 
 A **JetBrains Mono** cobre o que é monoespaçado: terminal e editor, os glifos do prompt e a arte do sistema (a logo do README, o splash do Plymouth e a arte de login, desenhados pelo `render-artwork.sh`).
 
-A **Adwaita Sans** é a fonte da interface, escolhida em 2026-09-24. Antes eram três: o Noctalia usava `sans-serif`, que no Fedora cai na Noto Sans; as janelas GTK, a Cantarell do dconf; e a tela de login, a JetBrains Mono. A Adwaita Sans é a padrão do GNOME desde a versão 48, derivada da Inter, e é com ela que os aplicativos libadwaita da imagem são desenhados. Vem da base (`adwaita-sans-fonts`), sem custo no build. Ela é declarada em cinco lugares — o `font_family` do `arkmos.toml` do skel, o `font-name` e o `document-font-name` do dconf, os dois `settings.ini` e o `greeter.toml` —, e o `just check` confere que os cinco concordam e que o fontconfig resolve o nome para ela mesma, e não para uma substituta.
+A **Google Sans Flex** é a fonte da interface desde a troca para o Dux, que a usa no shell, na tela de login, no Dux Files e no Dux Calendar. O pacote do Dux a deixa dentro da pasta dele, onde só o shell a enxerga; o build a copia para `/usr/share/fonts/google-sans-flex/`, e os programas GTK passam a usar a mesma fonte. Ela é declarada no `font-name` e no `document-font-name` do dconf e nos dois `settings.ini`, e o `just check` confere que eles concordam e que o fontconfig resolve o nome para ela mesma, e não para uma substituta: nome errado não dá erro, o fontconfig troca em silêncio.
 
-No login ela é declarada no `greeter.toml`, que vence o sync: trocar a fonte nas configurações do Noctalia não chega à tela de login.
+Até a troca era a **Adwaita Sans** (de 2026-09-24), escolhida para unificar o Noctalia, as janelas GTK e a tela de login, que até então usavam três fontes diferentes.
 
 O `jetbrains-mono-fonts` do Fedora **não** é a versão patched; o `starship.toml` e o `eza --icons` dependem dos glifos Nerd Font, então a versão patched é baixada no build, com versão e checksum SHA256 fixados em `build_files/install-nerd-font.sh`.
 
@@ -907,7 +901,7 @@ Os ambientes em uso hoje servem de referência do que a imagem precisa suportar:
 | `fedora-app` | Insync |
 | `ubuntu-db` | MySQL Workbench |
 
-O que eles precisam do sistema, verificado na imagem: `distrobox-export --app` põe o aplicativo do container no lançador do Noctalia — com o caminho do `.desktop` quando o nome do container coincide com o do aplicativo, senão o export pega a entrada errada (visto com o Insync em 2026-09-25, e o motivo do nome `fedora-app`).
+O que eles precisam do sistema, verificado na imagem: `distrobox-export --app` põe o aplicativo do container no lançador do Dux — com o caminho do `.desktop` quando o nome do container coincide com o do aplicativo, senão o export pega a entrada errada (visto com o Insync em 2026-09-25, e o motivo do nome `fedora-app`).
 
 O Android Studio estava previsto aqui, num container `fedora-mobile`, e saiu em 2026-09-28: vai direto no `$HOME` (seção 17.4).
 
@@ -1109,11 +1103,11 @@ firewalld, zona FedoraWorkstation
 
 Objetivos: Ethernet, Wi-Fi, VPN, integração com desktop.
 
-O painel do Noctalia conecta em Wi-Fi e cabo. O que ele não cobre (IP fixo, hotspot, VPN, Wi-Fi corporativo, MAC por rede) fica no `nm-connection-editor`, que aparece no menu como **Conexões de rede**. O pacote do Fedora 44 não traz `.desktop` nenhum, e o editor ficava instalado e invisível: a imagem entrega o `arkmos-network-connections.desktop`. Para o terminal:
+O painel do Dux conecta em Wi-Fi e cabo. O que ele não cobre (IP fixo, hotspot, VPN, Wi-Fi corporativo, MAC por rede) fica no `nm-connection-editor`, que aparece no menu como **Conexões de rede**. O pacote do Fedora 44 não traz `.desktop` nenhum, e o editor ficava instalado e invisível: a imagem entrega o `arkmos-network-connections.desktop`. Para o terminal:
 
 - **nmtui** (`NetworkManager-tui`) — o TUI oficial do NetworkManager, que também **edita** a conexão, inclusive o MAC.
 
-O TUI de Wi-Fi do Omarchy, o Impala, só fala com o `iwd`, que o Omarchy adotou no lugar do NetworkManager. O fork dele para NetworkManager, o wlctl, chegou a entrar e saiu em 2026-09-29: conectar já é o painel do Noctalia, o MAC é o Conexões de rede, e ele não edita o MAC.
+O TUI de Wi-Fi do Omarchy, o Impala, só fala com o `iwd`, que o Omarchy adotou no lugar do NetworkManager. O fork dele para NetworkManager, o wlctl, chegou a entrar e saiu em 2026-09-29: conectar já é o painel do shell, o MAC é o Conexões de rede, e ele não edita o MAC.
 
 **MAC por rede: o padrão do Fedora, mantido.** O Fedora gera um MAC próprio para cada rede Wi-Fi (`wifi.cloned-mac-address=stable-ssid`, em `/usr/lib/NetworkManager/conf.d/22-wifi-mac-addr.conf`): o mesmo sempre naquela rede, outro em cada rede diferente, e nunca o da placa. É privacidade em Wi-Fi público, e é o que faz uma rede que libera por **MAC cadastrado** — a de uma faculdade, por exemplo — recusar o notebook: foi o que aconteceu na sala de aula em 2026-09-28 (issue #4). Decidido manter o padrão e trocar por rede, quando preciso, para `permanent` (o MAC da placa) ou um MAC digitado. Quatro caminhos para a mesma configuração:
 
@@ -1146,7 +1140,7 @@ Objetivos: gerenciamento de performance, perfis de energia, autonomia em noteboo
 
 Os diretórios que o tuned espera em `/var` são declarados em `tmpfiles.d` e não assados na imagem — ver seção 3.4.
 
-**Bloqueio por inatividade.** O Noctalia vem com toda ação por inatividade desligada: a tela nunca bloqueava nem apagava sozinha. O `arkmos.toml` do skel liga o bloqueio e a tela apagada, com os tempos do próprio Noctalia (10 e 11 minutos). Cada ação é declarada inteira — ação e tempo, não só `enabled` —, porque o Noctalia **substitui** o bloco em vez de mesclá-lo com o padrão: declarar só `enabled = true` deixava a ação vazia e o tempo em zero, ligado e sem efeito, sem erro nenhum. O `just check` confere a configuração efetiva, como o Noctalia a lê, e não o arquivo. A suspensão por inatividade fica desligada, para não interromper um build ou um download longo; fechar a tampa já bloqueia antes de suspender (`lock_before_suspend`, ligado por padrão). Como é skel, vale para conta nova. Os tempos se mudam nas configurações do Noctalia (`noctalia msg settings-open`, seção de inatividade), que gravam em `~/.local/state/noctalia/settings.toml` e vencem o padrão.
+**Bloqueio por inatividade.** O `settings.json` do skel liga o bloqueio em 10 minutos e a tela apagada em 11, na tomada e na bateria (`acLockTimeout`, `batteryLockTimeout`, `acMonitorTimeout`, `batteryMonitorTimeout`), e o bloqueio antes de suspender (`lockBeforeSuspend`). O Dux ignora em silêncio uma chave com nome errado e fica com o padrão dele, então o `just check` confere cada chave do skel contra a lista que o próprio Dux declara, e que os tempos não estão zerados. A suspensão por inatividade fica desligada, para não interromper um build ou um download longo. Como é skel, vale para conta nova; os tempos se mudam nas configurações do Dux. No Noctalia, o mesmo padrão exigiu declarar cada ação inteira, porque ele substituía o bloco em vez de mesclá-lo (seção 34).
 
 **Num Lock depois da suspensão.** O niri liga o Num Lock ao subir (`numlock` no `config.kdl`), mas o kernel guarda um estado de LED próprio para cada console de texto, e o da vt1 — onde roda a sessão — nasce com o Num Lock desligado. Na volta da suspensão (tampa ou menu), o kernel copia esse estado para os LEDs de todos os teclados: a luz apagava, o teclado numérico continuava digitando números, e o niri não corrigia porque, para ele, nada tinha mudado. Só bloquear a tela não passa por esse caminho. A `arkmos-numlock.service` liga o Num Lock da vt1 no boot (`setleds -D +num`; o `-D` muda também o padrão, que o kernel reaplica quando o console é reiniciado), antes do assistente de primeiro boot e do greetd. O limite: quem desligar o Num Lock no desktop e suspender recebe o LED de volta aceso com o Num Lock desligado — o inverso, no caso menos comum; apertar a tecla ressincroniza. Diagnosticado num Lenovo 82MG em 2026-10-29, acompanhando `/sys/class/leds/*::numlock` durante a suspensão.
 
@@ -1185,7 +1179,7 @@ Onde fica cada aplicativo em uso:
 | --- | --- |
 | Podman, Distrobox, Docker CE | imagem |
 | VS Code | imagem: precisa do docker do host (seção 17.1) |
-| Nautilus, Discos, compactação, assistente de impressão | imagem: integração com o sistema (25.1, 25.2) |
+| Dux Files, Dux Calendar, Discos, assistente de impressão | imagem: integração com o sistema (25.1, 25.2) |
 | Chrome, Spotify, Discord, OnlyOffice, Inkscape, Switcheroo, AnyDesk | Flatpak |
 | Conexões de rede (nm-connection-editor), nmtui, wdisplays, modo dos monitores | imagem: integração com o sistema (seções 22 e 8.4) |
 
@@ -1199,7 +1193,7 @@ Onde fica cada aplicativo em uso:
 | Insync, MySQL Workbench | Distrobox, declarado num repositório privado (seção 16) |
 | Android Studio, Flutter via FVM | `$HOME`, sem container (seção 17.4) |
 | Tolaria, Tabularis | AppImage, pelo AppManager |
-| Captura de tela com anotação | Noctalia, no `Shift+Print` |
+| Captura de tela com anotação | Dux e swappy, no `Shift+Print` |
 
 Lista declarada de Flatpaks:
 
@@ -1236,40 +1230,40 @@ A única diferença em relação ao Bluefin é a unidade: eles habilitam um `fla
 
 ### Aplicativos padrão
 
-`/etc/xdg/mimeapps.list` aponta PDF para o Papers, imagens para o Loupe e vídeo para o Showtime. Sem ele, o clique duplo num PDF abriria o Chrome. Os padrões do Fedora apontam para Evince, Eye of GNOME e Totem, que não existem aqui, e o sistema então escolhe qualquer aplicativo que se declare capaz de abrir o tipo — e o Chrome se declara para PDF e imagens.
+`/etc/xdg/mimeapps.list` aponta PDF para o Papers, imagens para o Loupe e vídeo para o Showtime; pastas e arquivos compactados para o Dux Files, calendário (`.ics`, `webcal:`) para o Dux Calendar, e `http`/`https` para o Chrome. Sem ele, o clique duplo num PDF abriria o Chrome. Os padrões do Fedora apontam para Evince, Eye of GNOME e Totem, que não existem aqui, e o sistema então escolhe qualquer aplicativo que se declare capaz de abrir o tipo — e o Chrome se declara para PDF e imagens.
 
 Arquivos de texto (`text/plain`, Markdown, JSON, YAML, TOML, scripts) abrem no VS Code. O padrão do Fedora para `text/plain` é o nvim, um programa de terminal: o clique duplo num `.txt` abria um terminal, ou nada.
 
-Os tipos de mídia são os que cada aplicativo declara no próprio `.desktop`. O `just check` confere que todo padrão aponta para um aplicativo da lista de preinstall ou da imagem. O "Abrir com" do Nautilus continua mudando o padrão da conta, porque `~/.config/mimeapps.list` vence o de `/etc/xdg`.
+Os tipos de mídia são os que cada aplicativo declara no próprio `.desktop`. O `just check` confere que todo padrão aponta para um aplicativo da lista de preinstall ou da imagem. O "Abrir com" do gerenciador de arquivos continua mudando o padrão da conta, porque `~/.config/mimeapps.list` vence o de `/etc/xdg`.
 
 **O id do `.desktop` muda debaixo dos pés.** O pacote da Microsoft renomeou a entrada do VS Code de `code.desktop` para `com.microsoft.VSCode.desktop` na 1.139.0 (setembro de 2026), sem deixar link de compatibilidade — e com ela mudou também o `StartupWMClass`. Um padrão que aponta para um id que não existe não dá erro: o clique duplo simplesmente volta a não abrir nada. Duas defesas:
 
 - no `mimeapps.list`, cada tipo de texto lista **os dois ids**, `com.microsoft.VSCode.desktop;code.desktop;`. O valor é uma lista, e vale o primeiro id instalado, então a imagem funciona antes e depois da renomeação — e funcionaria se a Microsoft voltasse atrás;
-- o `just check` confere que **pelo menos um** id de cada tipo existe, e confere também os ícones fixados no dock do Noctalia, que são ids de `.desktop` e onde não cabe listar dois (cada item é um ícone, e o antigo apareceria morto ao lado do novo). Foi essa verificação que pegou a renomeação, no CI, antes de a imagem ser publicada.
+- o `just check` confere que **pelo menos um** id de cada tipo existe, e confere também os ícones fixados no dock do Dux, que são ids de `.desktop` e onde não cabe listar dois (cada item é um ícone, e o antigo apareceria morto ao lado do novo). Foi essa verificação que pegou a renomeação, no CI, antes de a imagem ser publicada.
 
 ### Os Flatpaks precisam estar no XDG_DATA_DIRS da sessão
 
 O Fedora só acrescenta as pastas do Flatpak ao `XDG_DATA_DIRS` pelo `/etc/profile.d/flatpak.sh`, que roda em shell de login. O `systemd --user`, que inicia a sessão gráfica, não passa por lá: o niri e tudo o que ele abre nasciam com `XDG_DATA_DIRS=/usr/local/share:/usr/share`.
 
-A consequência não dá erro em lugar nenhum. O Nautilus não encontra aplicativo capaz de abrir o arquivo, e o clique duplo numa imagem, num PDF ou num vídeo não faz nada — com o Flatpak instalado e o padrão declarado no `mimeapps.list`. O lançador do Noctalia não sofria com isso, porque procura os aplicativos por conta própria; foi assim que o sintoma apareceu como "abre pelo menu, não abre pelo arquivo".
+A consequência não dá erro em lugar nenhum. O gerenciador de arquivos não encontra aplicativo capaz de abrir o arquivo, e o clique duplo numa imagem, num PDF ou num vídeo não faz nada — com o Flatpak instalado e o padrão declarado no `mimeapps.list`. O lançador do shell não sofria com isso, porque procura os aplicativos por conta própria; foi assim que o sintoma apareceu como "abre pelo menu, não abre pelo arquivo".
 
 O `files/usr/lib/environment.d/20-arkmos-flatpak.conf` declara a lista completa para o `systemd --user`, na mesma ordem do `flatpak.sh`. O `profile.d` continua valendo para os shells e não duplica o que já estiver lá.
 
 ### Menu de aplicativos
 
-Três tipos de entrada apareciam no menu sem servir para nada:
+Algumas entradas aparecem no menu sem servir para nada, e recebem `NoDisplay=true` no build; o build falha se um pacote renomear o arquivo:
 - o modo servidor e o cliente do foot, que o pacote traz junto do terminal;
-- a do Noctalia, que inicia um shell que o niri já iniciou no login, e por isso, clicada, não faz nada.
+- o swappy, que sem uma imagem não tem o que abrir: ele é a segunda metade do `Shift+Print`. O `Exec` passa a `swappy -f %f`, para o "Abrir com" de uma imagem funcionar.
 
-As três recebem `NoDisplay=true` no build, e o build falha se um pacote renomear o arquivo. No lugar da do Noctalia entra **Configurações do Noctalia**, até aqui a única forma de chegar às configurações dele era pela linha de comando.
+As entradas do Dux Files e do Dux Calendar ganham nome em português (Arquivos, Agenda). A configuração do shell aparece como `dev.duxlabs.shell`, e abre flutuando (seção 8.1).
 
-O **nvtop**, monitor de GPU que vem da base, é um programa de terminal. Sem uma GPU que ele reconheça, como na VM, ele mostra "No GPU to monitor." e fecha na hora, levando a janela do terminal junto, e parece que nada aconteceu. No notebook, com Intel e NVIDIA, funciona. Os programas de terminal abrem pelo lançador do Noctalia, que procura o terminal por conta própria e acha o foot.
+O **nvtop**, monitor de GPU que vem da base, é um programa de terminal. Sem uma GPU que ele reconheça, como na VM, ele mostra "No GPU to monitor." e fecha na hora, levando a janela do terminal junto, e parece que nada aconteceu. No notebook, com Intel e NVIDIA, funciona. Os programas de terminal abrem pelo lançador no foot.
 
 ### Captura de tela
 
-O niri captura sozinho: `Print` para uma região, `Ctrl+Print` para a tela e `Alt+Print` para a janela. Para anotar, `Shift+Print` chama o `screenshot-annotate` do Noctalia, que congela a tela, deixa desenhar e escrever por cima, e então copia ou salva. É o papel que o Spectacle tinha no KDE; ele não está no Flathub e depende do KWin.
+O niri captura sozinho: `Print` para uma região, `Ctrl+Print` para a tela e `Alt+Print` para a janela. Para anotar, `Shift+Print` chama o `dms screenshot`, que congela a tela e deixa escolher a região, e passa a imagem ao `swappy`, que deixa desenhar e escrever por cima, e então copia ou salva. É o papel que o Spectacle tinha no KDE; ele não está no Flathub e depende do KWin.
 
-Os dois salvam em `~/Imagens/Capturas de tela`, o nome que o GNOME usa. O padrão do niri era um caminho fixo em inglês, `~/Pictures/Screenshots`, que criaria um `~/Pictures` ao lado do `~/Imagens`; o do Noctalia era a raiz de `~/Imagens`. A pasta do Noctalia vem no `arkmos.toml` do skel, então vale para conta nova.
+Os dois salvam em `~/Imagens/Capturas de tela`, o nome que o GNOME usa. O padrão do niri era um caminho fixo em inglês, `~/Pictures/Screenshots`, que criaria um `~/Pictures` ao lado do `~/Imagens`; a do Dux vem da variável `DMS_SCREENSHOT_DIR` do `environment.d`, e a do swappy, do `~/.config/swappy/config` do skel, que vale para conta nova. O atalho cria a pasta antes, porque o swappy não a cria.
 
 ### AppImage
 
@@ -1293,44 +1287,23 @@ Cria um atalho no menu que abre o site no **modo app** do Chrome (`--app=URL`), 
 
 O atalho declara o `StartupWMClass` que o Chrome dá à janela do modo app — `chrome-<host>_<caminho com / trocado por _>-Default`, conferido com `niri msg windows` —, que é o que deixa o dock associar a janela ao ícone. O ícone sai, nesta ordem, do argumento (arquivo ou endereço), do maior ícone do manifesto do site (o mesmo que o Chrome usa ao instalar um webapp), do `apple-touch-icon` ou de um favicon grande, e por fim do genérico do tema. Sites atrás de login, como os do Google, redirecionam para a página de entrada e não mostram ícone: para eles, o ícone vai como argumento. Tudo mora na conta (`~/.local/share/applications/arkmos-webapp-*.desktop` e `~/.local/share/icons/arkmos-webapps/`); a imagem só traz o script (`/usr/bin/arkmos-webapp`), e o `just check` o exercita sem rede.
 
-## 25.1 Gerenciador de arquivos: Nautilus, na imagem
+## 25.1 Gerenciador de arquivos: Dux Files, na imagem
 
 O gerenciador de arquivos fica na camada do sistema, não em Flatpak. Ele não é um aplicativo isolado, é integração: montar pendrive (udisks), falar MTP e SMB e ter lixeira (gvfs), e implementar `org.freedesktop.FileManager1` — a interface D-Bus que o "mostrar na pasta" do VS Code e do Firefox chama. No sandbox ele precisaria de `filesystem=host` para ser útil, e ainda assim ficaria sem o resto.
 
-| Opção | Custo na imagem | Observação |
-| --- | --- | --- |
-| **Nautilus** | 10 pacotes, 22 MiB | GTK4/libadwaita, segue o tema escuro já configurado; traz o gvfs |
-| Thunar | 15 pacotes, 35 MiB | puxa `xfce4-panel` e `xfconf`, sem uso sob o Niri |
-| Dolphin | 85 pacotes | KDE; Qt coberto só pelo portal |
+Desde a troca para o Dux é o **Dux Files** (`dfiles`, pacote `dux-files`, MIT), que segue o tema do shell, implementa o `FileManager1` e é também o **seletor de arquivos** dos aplicativos: `FileChooser=dfiles;gtk;` no `niri-portals.conf`, com o `gtk` como reserva. Abre pastas e arquivos compactados (`mimeapps.list`, seção 25) e mostra miniaturas de vídeo e PDF pelo `ffmpegthumbnailer` e pelo `poppler-utils`. O Nautilus, o `file-roller` e o `sushi` saíram com ele; o `just check` confere que o Nautilus não voltou, que o `FileManager1` tem dono, e o seletor e o `Mod+E`.
 
-O seletor de arquivos dos aplicativos continua no backend `gtk` do portal (`niri-portals.conf`). O backend do GNOME delega o seletor ao próprio Nautilus.
+Antes do Dux, a escolha tinha sido o Nautilus, contra o Thunar (que puxa o `xfce4-panel` e o `xfconf`) e o Dolphin (85 pacotes do KDE).
 
-**Os backends do gvfs que a base não traz** entram junto: `gvfs-mtp` faz o celular ligado por USB aparecer, `gvfs-smb` abre pastas compartilhadas na rede, e `gvfs-fuse` dá a esses locais um caminho de verdade (`/run/user/UID/gvfs`), sem o qual um Flatpak ou o VS Code não abrem um arquivo que está no celular. O `sushi` é a pré-visualização da tecla Espaço, e o `papers-thumbnailer` gera as miniaturas de PDF, porque o Papers da lista de Flatpaks não exporta o dele para o host.
+**Os backends do gvfs que a base não traz** entram junto: `gvfs-mtp` faz o celular ligado por USB aparecer, `gvfs-smb` abre pastas compartilhadas na rede, e `gvfs-fuse` dá a esses locais um caminho de verdade (`/run/user/UID/gvfs`), sem o qual um Flatpak ou o VS Code não abrem um arquivo que está no celular. O `papers-thumbnailer` fica, porque o Papers da lista de Flatpaks não exporta o dele para o host.
 
-**Programas de terminal abertos pelo Nautilus.** O GLib descobre em qual terminal abrir um programa como o btop ou o nvim por uma lista embutida que não conhece o foot, e a ação simplesmente não acontecia. O `xdg-terminal-exec` resolve, com o foot declarado em `/etc/xdg/xdg-terminals.list`.
+**Programas de terminal.** O GLib descobre em qual terminal abrir um programa como o btop ou o nvim por uma lista embutida que não conhece o foot. O `xdg-terminal-exec` resolve, com o foot declarado em `/etc/xdg/xdg-terminals.list`.
 
-**Discos e compactação vão junto**, pelo mesmo motivo: são integração com o sistema de arquivos e com o hardware. O `gnome-disk-utility` traz o montador de imagem que o Nautilus usa no clique duplo numa `.iso`, e o aplicativo Discos — formatar pendrive, gravar imagem, ver o SMART do disco. O `file-roller` abre um arquivo compactado para navegar e extrair só parte dele; o "Comprimir" e o "Extrair aqui" do Nautilus já funcionavam sozinhos, pelo `gnome-autoar`. Os dois custam 12 MiB.
+**Discos.** O `gnome-disk-utility` traz o aplicativo Discos — formatar pendrive, gravar imagem, ver o SMART do disco — e o montador de imagem de disco.
 
-Os formatos vêm da base: `7zip`, `zip`, `xz`, `zstd`, `bzip2` e a `libarchive`. O `7zip` do Fedora não traz o codec RAR, por licença, e quem lê RAR é a `libarchive` — verificado extraindo, na imagem, os arquivos de teste RAR e RAR5 do próprio projeto libarchive. Dois limites ficam: **criar** RAR não é possível (o formato de escrita é proprietário) e RAR **com senha** a `libarchive` não abre; isso exigiria o `unrar`, que só existe no RPM Fusion *nonfree*.
+Os formatos de compactação vêm da base: `7zip`, `zip`, `xz`, `zstd`, `bzip2` e a `libarchive`. O `7zip` do Fedora não traz o codec RAR, por licença, e quem lê RAR é a `libarchive`. Dois limites ficam: **criar** RAR não é possível (o formato de escrita é proprietário) e RAR **com senha** a `libarchive` não abre; isso exigiria o `unrar`, que só existe no RPM Fusion *nonfree*.
 
-### O indexador, e por que ele não subia
-
-O `localsearch` (antigo `tracker-miners`) vem da base e é o que dá busca por conteúdo e "recentes" ao Nautilus. Ele não subia, e o modo de falhar é o pior possível: a unit traz `ConditionEnvironment=XDG_SESSION_CLASS=user` e o systemd a **pula** — não é falha, é condição não satisfeita. O único sinal é uma linha no journal, mais o Nautilus reclamando no stderr que não conseguiu ativar `org.freedesktop.Tracker3.Miner.Files`.
-
-A condição não está errada sobre esta máquina: a sessão é classe `user` para o logind (`Class=user`, `Service=greetd`). O que falta é a variável no ambiente do `systemd --user` — com greetd e `niri-session`, o `import-environment` traz `XDG_SEAT`, `XDG_VTNR`, `XDG_SESSION_ID` e as demais, mas não `XDG_SESSION_CLASS`.
-
-O drop-in em `files/usr/lib/systemd/user/localsearch-3.service.d/` **zera** a lista de condições, em vez de trocá-la por outra. O propósito dela no upstream — não indexar em sessão de greeter ou de background — segue garantido por quem dispara a unit: o autostart da sessão gráfica e a ativação D-Bus do Nautilus, e a conta do greeter não roda nenhum dos dois. Uma condição nova no lugar (`XDG_CURRENT_DESKTOP=niri`, por exemplo) voltaria a quebrar em silêncio no dia em que esse valor mudasse de forma. O `just check` falha também se o upstream mudar a condição, para o drop-in não envelhecer calado.
-
-### Ruído conhecido: "Invalid service client type"
-
-Ao abrir o Nautilus pelo terminal aparece:
-
-```text
-Failed to initialize display server connection: GDBus.Error:
-org.freedesktop.DBus.Error.InvalidArgs: Invalid service client type
-```
-
-É inofensivo, e não há o que corrigir deste lado. O Nautilus pede ao compositor uma conexão Wayland especial pela interface `org.gnome.Mutter.ServiceChannel`, do compositor do GNOME. O niri implementa essa interface por compatibilidade, mas só para o tipo de cliente que ele atende, e recusa o do Nautilus — as duas pontas estão nos binários: `OpenWaylandServiceConnection` no Nautilus, e a mensagem exata no niri. O Nautilus registra a recusa e segue normalmente. Aqui essa conexão não faz falta: o seletor de arquivos usa o backend `gtk` do portal (`niri-portals.conf`).
+**Busca.** O lançador do Dux procura arquivos pelo Dux Search (`dsearch.service`, seção 8.2). O `localsearch` da base continua instalado e, como na época do Nautilus, é pulado na sessão: a unit exige `XDG_SESSION_CLASS=user` no ambiente do `systemd --user`, que o `niri-session` não importa. O drop-in que zerava essa condição saiu junto com o Nautilus, que era quem o usava.
 
 ## 25.2 Impressão
 
@@ -1362,13 +1335,17 @@ prefer-no-csd no niri            decoração desenhada pelo compositor
 /usr/share/icons/Papirus         ícones Papirus-Dark, pastas em violeta
 /etc/xdg-desktop-portal/         backend gtk para a interface Settings
   niri-portals.conf
-/etc/greetd/config.toml          tela de login com nome, cores e retorno ao digitar
+/etc/greetd/config.toml          tela de login do Dux, sobre o niri de
+  + niri.kdl                     /etc/greetd/niri.kdl
 /usr/share/plymouth/themes/      splash de boot com o nome do sistema
   arkmos
 /usr/share/backgrounds/arkmos    papéis de parede do projeto, mais o gerado
                                  no build; os do Fedora ficam ao lado
-/etc/skel/.config/noctalia/      esquema Tokyo Night, papel de parede padrão,
-  arkmos.toml                    sync do login, bloqueio por inatividade
+/etc/skel/.config/dms/           tema Tokyo Night, bloqueio por inatividade,
+  settings.json                  digital, notificações, dock
+/etc/skel/.local/state/dms/      papel de parede padrão e fixados do dock
+  session.json
+/etc/skel/.config/gtk-{3,4}.0/   cores e botões de janela do Dux nos programas GTK
 ```
 
 ### Por que três lugares para a mesma coisa
@@ -1434,44 +1411,29 @@ O OnlyOffice segue o mesmo caminho, por outro motivo: `titlebar=system` no `~/.v
 
 ### Esquema de cores: Tokyo Night
 
-Escolhido em 2026-09-21, entre os dois que estavam na mesa. É um dos esquemas embutidos no Noctalia, declarado no `arkmos.toml` do skel:
+Escolhido em 2026-09-21. No Dux ele é um tema personalizado, e não um embutido: o `settings.json` do skel aponta para `/usr/share/arkmos/dux/tokyo-night.json` (`currentThemeName: custom`, `customThemeFile`), o mesmo arquivo que a semente da tela de login usa (seção 8.3). O Dux ignora em silêncio chave com nome errado e um tema que não consegue ler, e abre no padrão dele; o `just check` confere as chaves do skel contra a lista do próprio Dux e que o arquivo do tema é o Tokyo Night.
 
-```toml
-[theme]
-source = "builtin"
-builtin = "Tokyo-Night"
-mode = "dark"
-```
-
-O identificador é exatamente `Tokyo-Night`, como no código do Noctalia. O validador dele **não** confere nomes de esquema: um nome errado seria ignorado em silêncio e o shell abriria no esquema padrão. Por isso o `just check` compara o nome declarado com a lista de embutidos do próprio binário. Pelo mesmo motivo, o `noctalia config validate` é julgado pela saída, e não pelo código de retorno: ele sai com zero mesmo ao encontrar chave desconhecida — e chave com nome errado é justamente o erro provável, porque o Noctalia a ignora e segue.
-
-É do esquema que saem as cores do shell — barra, painéis, notificações, tela de bloqueio —, e o sync as leva para a tela de login (seção 8.3). As cores da arte do build (`#16161e` de fundo, `#bb9af7` de destaque) já eram as do Tokyo Night, então splash e login continuam como estão.
-
-Diferente dos blocos de inatividade, blocos normais como `[theme]` e `[wallpaper]` **mesclam** com o padrão do Noctalia: o que não está declarado segue com o valor dele.
+É do tema que saem as cores do shell — barra, painéis, notificações, tela de bloqueio —, e o `dms-greeter sync` as leva para a tela de login. As cores da arte do build (`#16161e` de fundo, `#bb9af7` de destaque) já eram as do Tokyo Night, então splash e login combinam.
 
 ### O que segue a paleta, e o que é fixo
 
-O Noctalia tem um sistema de templates: a cada troca de esquema ele reescreve o arquivo de cores de outros programas e avisa cada um. Os ligados no `arkmos.toml` do skel:
+O Dux gera, pelo matugen, arquivos de cores para outros programas a cada troca de tema. Três templates vêm desligados no skel, porque escreveriam por cima da configuração da imagem: `matugenTemplateNiri` (o anel de foco e as bordas são do Arkmos; no Noctalia, o template do niri chegou a deixar a sessão sem atalhos, seção 34), `matugenTemplateFoot` (o terminal usa o tema `tokyonight-night` do próprio foot) e `matugenTemplateVscode` (o VS Code tem tema próprio).
 
-| Template | Escreve | Efeito |
-| --- | --- | --- |
-| `gtk3`, `gtk4` | `~/.config/gtk-{3.0,4.0}/noctalia.css`, importado no `gtk.css` | aplicativos GTK seguem a paleta |
-| `btop` | `~/.config/btop/themes/noctalia.theme`, selecionado no `btop.conf` | o monitor segue a paleta |
+Os programas GTK recebem as cores pelo `gtk.css` do skel (`~/.config/gtk-{3.0,4.0}/`), que define a paleta do libadwaita em Tokyo Night e desenha a barra de título com as medidas e os botões do Dux: fechar, maximizar e restaurar, com os ícones tirados da fonte dele, ao lado do css porque o Flatpak só enxerga essas pastas do home. O `button-layout` (`appmenu:maximize,close`) fica no dconf e nos `settings.ini`, sem o botão de minimizar, que o niri não tem. O `just check` confere os ícones e o layout.
 
-**Os templates de `foot` e de `niri` vêm desligados, e ligá-los é seguro.** O `apply.sh` de cada um cria configuração na conta quando ela não existe, e esses dois programas leem a da conta **em vez** da do sistema: o de niri deixava a sessão com um `~/.config/niri/config.kdl` de uma linha, sem os atalhos, sem o `prefer-no-csd` e sem o `spawn-at-startup "noctalia"` — foi o que aconteceu no notebook em 2026-10-02, ao ligar os dois pela interface: login sem barra e o overlay de atalhos vazio. Desde então o `/etc/skel` entrega `~/.config/niri/config.kdl` com `include "/etc/niri/config.kdl"` e `~/.config/foot/foot.ini` com `include=/etc/xdg/foot/foot.ini`. Quando o arquivo existe, o template só **acrescenta** o include do tema dele, e o `undo.sh` só o remove; os dois fluxos foram ensaiados contra os arquivos do skel, e o `just check` os repete. No foot o tema do Noctalia entra antes do include da imagem, então vale o Tokyo Night dela — o mesmo esquema. Conta que já tinha um desses arquivos sem o include precisa acrescentá-lo à mão. O de `starship` escreve num caminho que a imagem não lê, porque o `STARSHIP_CONFIG` aponta para `/usr/share/arkmos/starship.toml`; o de `qt` escreve para qt5ct e qt6ct, que não estão na imagem.
-
-Então a divisão é esta:
+O Dux Files e o Dux Calendar leem as cores do shell num arquivo que o Dux grava quando sobe; abertos antes disso, ficavam nas cores padrão. A interface traduzida deles ganha, no build, uma nova tentativa de leitura por até um minuto (seção 11.2), e o `just check` confere.
 
 ```text
-segue a paleta       shell do Noctalia (barra, painéis, notificações, bloqueio)
-                     aplicativos GTK 3 e GTK 4
-                     btop
-                     tela de login, pelo sync
-fixo em Tokyo Night  terminal (tema tokyonight-night, do próprio foot)
-                     cor de destaque do libadwaita (accent-color='purple')
-                     prompt (o starship usa cores nomeadas, que vêm do terminal)
-                     anel de foco do niri (#bb9af7)
-                     splash de boot, tela de login e wallpaper gerados no build
+segue o tema do Dux   shell (barra, painéis, notificações, bloqueio)
+                      Dux Files e Dux Calendar
+                      tela de login, pelo sync
+fixo em Tokyo Night   programas GTK 3 e 4 (gtk.css do skel)
+                      terminal (tema tokyonight-night, do próprio foot)
+                      btop (tema tokyo-night, do pacote)
+                      cor de destaque do libadwaita (accent-color='purple')
+                      prompt (o starship usa cores nomeadas, que vêm do terminal)
+                      anel de foco do niri
+                      splash de boot e wallpaper gerados no build
 ```
 
 ### Flatpak e AppImage
@@ -1484,49 +1446,33 @@ Um **Flatpak** tem o próprio `/etc` e o próprio `XDG_CONFIG_HOME` (`~/.var/app
 | --- | --- | --- |
 | Claro/escuro | portal (`color-scheme`) | funciona |
 | Tema GTK3 (`adw-gtk3-dark`) | extensão `org.gtk.Gtk3theme.adw-gtk3-dark`, na lista de preinstall | funciona |
-| Paleta (o `gtk.css` da conta) | `filesystems=xdg-config/gtk-3.0:ro;xdg-config/gtk-4.0:ro` no override global | funciona |
+| Paleta (o `gtk.css` da conta) | `filesystems=xdg-config/gtk-3.0:ro;xdg-config/gtk-4.0:ro;xdg-config/kdeglobals:ro` no override global | funciona |
 | Cor de destaque do libadwaita | portal (`accent-color`) | **não** |
 
 O override global vem de `files/usr/share/arkmos/flatpak-overrides/global` e o `tmpfiles.d` o **copia** para `/var/lib/flatpak/overrides/global` — cópia, e não symlink, para que `flatpak override` continue funcionando depois, e só quando o destino não existe, para não desfazer o que a pessoa mudar.
 
 A cor de destaque é a exceção conhecida. O `accent-color='purple'` do dconf vale para os aplicativos libadwaita **da imagem**; um Flatpak pergunta ao portal, e o backend `gtk`, que é o nosso, não implementa essa chave (o do GNOME implementa, mas ele pressupõe uma sessão GNOME — foi por isso que a interface Settings ficou no backend `gtk`, seção 26.1). Então um Flatpak libadwaita fica com o azul padrão dele até o backend `gtk` ganhar a chave.
 
-**Trocar de esquema**, pela interface do Noctalia, muda a primeira lista na hora — inclusive para uma paleta gerada a partir do papel de parede. A segunda lista continua em Tokyo Night até ser editada: são arquivos da imagem, não da conta. O padrão da imagem (`Tokyo-Night`) vale para conta nova; o que se escolhe depois vive em `~/.local/state/noctalia/settings.toml`.
-
-O `just check` confere as duas pontas: que os três templates certos estão ligados e que os de foot e de niri **não** estão.
+**Trocar de tema**, pelas configurações do Dux, muda o shell, os aplicativos do Dux e, depois de um sync, a tela de login — inclusive para uma paleta gerada a partir do papel de parede. O resto da segunda lista continua em Tokyo Night até ser editado. O que se escolhe vive em `~/.config/dms/settings.json`.
 
 ### Barra, dock e painéis
 
-Vieram de uma sessão de testes na VM: mexer na interface do Noctalia e exportar com `noctalia config export`, que imprime só o que difere do padrão dele. O resultado está no `arkmos.toml` do skel.
+A barra e os painéis estão no padrão do Dux; a personalização que o Noctalia tinha (seção 34) não foi refeita. O que o skel muda:
 
-O arredondamento da interface do shell está em `corner_radius_scale = 1.25`, escolhido olhando na VM para acompanhar os cantos das janelas. Ele viaja ao login pelo sync, e é por isso que não é declarado no `greeter.toml` (seção 8.3).
+- o **dock** fica oculto até o ponteiro chegar à borda (`autoHide`), com VS Code, Spotify, AnyDesk e Bazaar fixados no `session.json`. Cada item fixado é um id de `.desktop`, e um id que não existe vira ícone morto, sem aviso. A renomeação da entrada do VS Code (`code` → `com.microsoft.VSCode`, na 1.139.0) teria causado isso em silêncio; o `just check` confere os fixados contra a lista de Flatpaks e os `.desktop` da imagem;
+- o **layout do niri** que a central do Dux escreve: gaps de 16 px, raio de 8 px e borda de 3 px, os mesmos da configuração da imagem;
+- o **relógio** em 24 horas e a localização automática para o clima;
+- **transparência e desfoque**, escolhidos no notebook em 2026-12-12: painéis e pop-ups a 50% (`popupTransparency`), a camada da frente a 35% (`foregroundLayerTransparency`), o dock a 25% e o desfoque ligado, com a borda (`blurEnabled`, `blurBorderEnabled`, `blurStrength` 157). O desfoque é do niri: o Dux o escreve no `~/.config/niri/dms/layout.kdl`, e o `wpblur.kdl` põe a camada do papel de parede desfocado do Dux no fundo do niri (`place-within-backdrop`). Os dois entram pelos includes do skel (seção 8.1).
 
-A barra leva lançador, captura e papel de parede à esquerda, com espaçadores antes e depois dos workspaces e a janela ativa no fim; data e hora numa cápsula e a mídia (só quando toca algo) no centro; e à direita o monitor de sistema, RAM, bandeja, notificações, área de transferência, caffeine, rede, Bluetooth, volume, brilho, bateria e sessão. A central de controle saiu da barra em 2026-09-28 e abre pelo `Super+N`. Sem moldura arredondada nem margem nas pontas, com 60% de opacidade, 36 px de altura e escala 1,05 — ajustes feitos no notebook e trazidos para o skel. O dock fica oculto e não reserva espaço, com VS Code, Spotify, AnyDesk e Bazaar fixados. Cada item fixado é um id de `.desktop`, e o Noctalia não avisa quando um não existe — o ícone aparece morto, ou não aparece. A renomeação da entrada do VS Code (`code` → `com.microsoft.VSCode`, na 1.139.0) teria causado isso em silêncio; o `just check` confere os fixados contra a lista de Flatpaks e os `.desktop` da imagem.
+Os cantos inferiores da tela trocavam de coluna no Noctalia (`[hot_corners]`, seção 34). Isso ainda não foi refeito no Dux.
 
-Os cantos inferiores da tela trocam de coluna, como o `Mod` + botões laterais do mouse (seção 8.1): o esquerdo roda `niri msg action focus-column-left`, e o direito `focus-column-right`. É o `[hot_corners]` do Noctalia, porque o canto ativo do niri só abre o overview, e é por isso também que os cantos de cima ficam livres: o superior esquerdo é o overview do niri. O atraso de 150 ms evita trocar de programa quando o ponteiro só passa raspando pelo canto. O comando funciona porque o serviço do Noctalia herda o `NIRI_SOCKET` da sessão (seção 8.2). Testado no notebook em 2026-11-24, e o `just check` confere a configuração efetiva para conta nova.
-
-Três coisas da exportação **não** entraram, e é a regra para as próximas:
-
-- **papel de parede pessoal**, que na VM era uma imagem de site de wallpapers, sem licença clara — arte de terceiro não entra no repositório nem na imagem (seção 28.4);
-- **estado de máquina**: último papel de parede usado e o papel por monitor;
-- **posição dos widgets da tela de bloqueio**, que grava nome de monitor (`Virtual-1`, da VM) e coordenadas em pixels — no notebook o monitor é outro, e isso viraria lixo.
-
-Os ids dos fixados no dock são de `.desktop`: um id que não esteja instalado vira ícone morto. Enquanto o Thunderbird esteve no dock, a exportação da VM vinha com `org.mozilla.thunderbird_esr`, e aquilo não era erro: era o fim de vida do id antigo agindo (seção 25).
+A regra das exportações do Noctalia continua valendo para o que entrar no skel: nada de papel de parede pessoal (arte de terceiro não entra no repositório, seção 28.4), nada de estado de máquina (último papel de parede, papel por monitor) e nada que grave nome de monitor ou coordenadas em pixels.
 
 ### Notificações
 
-Quem implementa o `org.freedesktop.Notifications` é o próprio Noctalia, com daemon ligado por padrão — por isso a imagem **não** instala mako, que ficava desabilitado e nunca iniciado: dois daemons para o mesmo barramento, um deles peso morto.
+Quem implementa o `org.freedesktop.Notifications` é o próprio Dux (o `dms.service` é `BusName=org.freedesktop.Notifications`) — por isso a imagem **não** instala o mako: seriam dois daemons para o mesmo barramento, um deles parado. O `just check` confere que sobra um.
 
-Dois padrões do Noctalia significam "sem limite", e são os que o `arkmos.toml` muda:
-
-| | Padrão | Arkmos |
-| --- | --- | --- |
-| `max_visible` | `0`, enche a tela numa rajada | `4` |
-| `history_retention_hours` | `0`, guarda para sempre | `168` (sete dias) |
-
-Há também um filtro para o Spotify, que notifica a cada troca de música: o toast e o histórico saem, porque a barra já tem o widget de mídia mostrando o que toca.
-
-O resto fica como vem do Noctalia: canto superior direito, que acompanha a barra; camada `top`, que mantém o toast fora de aplicativo em tela cheia; borda, opacidade e margens. Som de notificação está desligado (`[audio] enable_sounds = false`), e o Noctalia não traz som próprio.
+Há uma regra para o Spotify, que notifica a cada troca de música: ela é ignorada (`notificationRules`), porque a barra já mostra o que toca. O resto fica como vem do Dux.
 
 ### Papéis de parede
 
@@ -1536,13 +1482,11 @@ Nove imagens geradas por IA pelo autor do projeto, em WebP 1920x1081 de ~250 KB 
 files/usr/share/backgrounds/arkmos/
 ```
 
-O padrão é o `arkmos-default.webp`.
+O padrão é o `arkmos-default.webp`, declarado no `session.json` do skel e na semente da tela de login. O Dux desenha o papel de parede pelo Qt, e o `.webp` precisa do plugin `qt6-qtimageformats`: sem ele o fundo sobe preto, sem erro, e o `just check` confere.
 
 Os do Fedora entram ao lado, para a escolha não se limitar aos do projeto: o da versão, dia e noite em JPEG XL (`f44-backgrounds-base`, em `f44/`), e o conjunto complementar do Workstation, doze imagens em versão clara e escura (`fedora-workstation-backgrounds`, em `fedora-workstation/`). O nome do primeiro sai do `rpm -E %fedora` no Containerfile, e acompanha a troca de versão sozinho. O `desktop-backgrounds-gnome` fica de fora: são texturas de ladrilho antigas, e ele traz overrides de gsettings para o GNOME.
 
-Por isso a pasta declarada no `arkmos.toml` é `/usr/share/backgrounds` inteira: o painel do Noctalia entra nas subpastas, e mostra as três coleções. O `just check` confere que o padrão existe e está dentro da pasta declarada, e que cada coleção tem imagem num formato que o Noctalia lista — caminho errado ali não dá erro, o shell só abre com o fundo vazio.
-
-Conta que já existia antes disso continua com a pasta antiga, porque o `arkmos.toml` é copiado do `/etc/skel` só na criação. A troca é pela interface (configurações do Noctalia → papel de parede → pasta) ou copiando o arquivo da imagem por cima, se ele não foi editado: `cp /etc/skel/.config/noctalia/arkmos.toml ~/.config/noctalia/`.
+O `just check` confere que o padrão existe e que cada coleção tem imagem num formato que o seletor lista.
 
 São arte própria, e é isso que as deixa entrar num repositório público: arte de terceiro sem licença clara fica fora do repo e da imagem (seção 28.4).
 
@@ -1562,17 +1506,17 @@ O Fedora não empacota o Bibata — os temas de cursor do repositório são Adwa
 
 **O preto também vem na imagem.** O Bibata Modern Classic, a variante preta, é instalado pelo mesmo script (checksum calculado em 2026-09-28), e a conta troca com `ujust arkmos-cursor preto` — ou `branco` para voltar. Não há aplicativo gráfico para isso: o `nwg-look`, o configurador de tema e cursor mais usado fora do GNOME, não está no Fedora, e nenhum deles escreveria a configuração do niri. A receita mexe nos dois lugares que a conta controla: o `cursor-theme` do dconf da conta, que vence o do sistema, e o `~/.config/niri/cursor.kdl`, que a configuração do niri inclui. A tela de login continua com o branco.
 
-O nome do tema é declarado em cinco lugares, e cada um alcança uma classe de programa:
+O nome do tema é declarado em vários lugares, e cada um alcança uma classe de programa:
 
 ```text
 /etc/dconf/db/local.d/10-arkmos-appearance   GTK4 e libadwaita, pelo GSettings
 /etc/xdg/gtk-{3.0,4.0}/settings.ini          GTK sem D-Bus nem portal
 /etc/niri/config.kdl (cursor)                o desktop, e XCURSOR_THEME e
                                              XCURSOR_SIZE para Electron, Qt e XWayland
-/usr/share/arkmos/noctalia-greeter.toml      a tela de login
+/etc/greetd/niri.kdl e a semente do greeter   a tela de login
 ```
 
-Nome errado em qualquer um deles não dá erro: aquele programa cai no cursor padrão, e o sistema fica com dois cursores conforme a janela. O `just check` confere que os cinco concordam e que o tema está instalado.
+Nome errado em qualquer um deles não dá erro: aquele programa cai no cursor padrão, e o sistema fica com dois cursores conforme a janela. O `just check` confere que eles concordam e que o tema está instalado.
 
 ### Arte gerada no build
 
@@ -1580,31 +1524,23 @@ O splash de boot e o wallpaper padrão não são imagens versionadas: saem de `b
 
 A logo do README também sai desse script: `just logo` o roda com `ARTWORK_LOGO` e grava `.github/assets/logo.png` — mesma fonte e mesmas cores do splash, para o repositório não divergir do que a máquina mostra no boot. É o único produto do script que vai para o Git, porque o README precisa de um arquivo.
 
-As cores são as que o Tokyo Night e o Dracula têm em comum — fundo índigo quase preto e lavanda como destaque (`#bb9af7` num, `#bd93f9` no outro) —, para que o boot e o desktop combinem com qualquer um dos dois. Os dois esquemas vêm embutidos no Noctalia.
+As cores são as que o Tokyo Night e o Dracula têm em comum — fundo índigo quase preto e lavanda como destaque (`#bb9af7` num, `#bd93f9` no outro) —, para que o boot e o desktop combinem com qualquer um dos dois. 
 
-O Noctalia só lê configuração do home, então o wallpaper padrão chega pelo `/etc/skel` (`.config/noctalia/arkmos.toml`), como os defaults do VS Code. A tela de bloqueio usa o wallpaper do desktop enquanto a dela estiver vazia, que é o padrão.
+O Dux só lê configuração do home, então o wallpaper padrão chega pelo `/etc/skel` (`.local/state/dms/session.json`), como os defaults do VS Code. A tela de bloqueio usa o wallpaper do desktop.
 
-A tela de login recebe wallpaper e paleta pelo **sync** do Noctalia, ligado no mesmo arquivo (`auto_sync = true`) e com a regra `50-arkmos-greeter-sync.rules` para dispensar a senha. O código do greeter impõe duas consequências:
+A tela de login recebe tema e papel de parede pelo `dms-greeter sync`, que a pessoa roda pelas configurações do Dux (Configurações → Greeter) e que pede a senha de administrador: ele grava em `/var/cache/dms-greeter` e, com `--auth`, no PAM do greetd. Quem está no grupo `greeter` pode sincronizar só o próprio perfil, sem senha (`--profile`). O sync não é automático. Numa instalação nova, quem faz o papel do primeiro sync é a semente da imagem (seção 8.3). Um wallpaper pessoal é escolhido na conta, pela interface do Dux, e o sync o leva para o login. Ele não entra no repositório.
 
-- **Nada de wallpaper, paleta ou `corner_radius_scale` no `greeter.toml`.** Ele vence o `sync.toml`, e um valor declarado lá impediria para sempre que a escolha feita no desktop chegasse ao login. Os três são sincronizados; o `just check` barra os três.
-- **O login precisa de semente.** O sync automático do Noctalia 5.0.1 só dispara quando a aparência **muda** na sessão — tema, papel de parede ou fonte. Na partida, o tema é aplicado antes de o sync passar a observar (`application_services.cpp`, na tag v5.0.1), então numa instalação nova nada chegava ao login, que ficava no tema embutido do greeter até alguém clicar em sincronizar. Por isso a imagem entrega um `sync.toml` inicial (`/usr/share/arkmos/noctalia-greeter-sync.toml`, copiado pelo `tmpfiles.d` só se o destino não existir) com a paleta Tokyo Night e o papel de parede padrão. O greeter só usa o `[appearance]` com a paleta **completa**, os 16 papéis, e o `just check` confere isso. As cores são as do `Tokyo-Night` embutido, iguais no greeter e no shell. O primeiro sync feito depois substitui a semente.
+O que é **só da tela de login**, e por isso fica no `/etc/greetd/niri.kdl` e não no sync: o teclado, o Num Lock, o toque do touchpad e o cursor.
 
-A regra de polkit libera a ação `org.noctalia.greeter.sync-appearance`. Pela leitura do código, no Noctalia 5.0.1 o sync passaria por `run0`/`pkexec` e essa ação só seria usada na versão seguinte — mas na instalação de 2026-09-24 o sync manual, pelas configurações do Noctalia, **não pediu senha**. O comportamento na máquina é o que vale; a leitura do código não se confirmou.
-
-Um wallpaper pessoal é escolhido na conta, pela interface do Noctalia, e o sync o leva para login e bloqueio. Ele não entra no repositório.
-
-O que é **só do greeter**, e por isso fica declarado nele: a sessão padrão, o teclado, o cursor, o watchdog de autenticação e mais três escolhas — a máscara de senha aleatória (`password_style`), que não revela o tamanho da senha; a logo do Noctalia escondida (`hide_logo`), porque a identidade que aparece no boot é a do Arkmos; e o apagamento de tela em 5 minutos (`[idle] timeout`), já que o padrão do greeter é nunca apagar, e um notebook esquecido na tela de login ficaria aceso até a bateria acabar.
-
-O greeter **não tem relógio nem sistema de widgets** — ele é seleção de usuário, senha, sessão e esquema. O relógio da tela de bloqueio é do Noctalia, que roda dentro da sessão; do desktop para o login viajam só wallpaper, paleta, fonte, arredondamento e layout de monitores.
+Até a troca, o login era o Noctalia Greeter, com sync automático, uma regra de polkit para dispensar a senha e uma semente própria (`noctalia-greeter-sync.toml`); o histórico está na seção 34.
 
 ## 26.2 O que falta
 
-Já definidos: o esquema (Tokyo Night), os ícones (Papirus-Dark com pastas em violeta), os papéis de parede e o cursor (Bibata Modern Ice) — todos na seção 26.1 —, e a fonte da interface, Adwaita Sans (seção 14). O Zsh segue o esquema pelas cores do terminal (seção 9).
-
-Também definidos na 0.10.0: barra, dock, painéis, notificações, arredondamento e a tela de login (seção 26.1), e a paleta chegando a GTK 3 e 4, btop, Qt e KDE pelos templates do Noctalia.
+Já definidos: o esquema (Tokyo Night), os ícones (Papirus-Dark com pastas em violeta), os papéis de parede e o cursor (Bibata Modern Ice) — todos na seção 26.1 —, e a fonte da interface, Google Sans Flex (seção 14). O Zsh segue o esquema pelas cores do terminal (seção 9).
 
 Falta:
 
+- **barra e painéis do Dux**, que estão no padrão dele; a personalização do Noctalia (seção 34) não foi refeita, e os cantos que trocavam de coluna também não;
 - **cor de destaque em Flatpak libadwaita**, que depende do portal expor a chave (seção 26.1);
 - **layout da tela de bloqueio**, que é estado de máquina, por decisão (seção 34).
 
@@ -2114,7 +2050,7 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/<owner>/arkmos:45
 
 Depois disso o `bootc upgrade` funciona, com a assinatura verificada, e o `/var` não é tocado — os Flatpaks instalados e a conta continuam lá.
 
-**Mudança em `/etc/skel` não chega a quem já tem conta.** O skel é copiado no momento em que a conta nasce, e nem `bootc upgrade` nem `bootc switch` tocam no `$HOME`. Ao testar um padrão semeado (Noctalia, VS Code, btop), a conta que já existe na VM continua com a versão antiga do arquivo — foi o que fez o bloqueio por inatividade continuar sem funcionar depois de um upgrade que trazia a correção. Para testar: copiar o arquivo (`cp /etc/skel/.config/... ~/.config/...`) ou gerar uma VM nova, com conta nova.
+**Mudança em `/etc/skel` não chega a quem já tem conta.** O skel é copiado no momento em que a conta nasce, e nem `bootc upgrade` nem `bootc switch` tocam no `$HOME`. Ao testar um padrão semeado (Dux, VS Code, btop), a conta que já existe na VM continua com a versão antiga do arquivo — foi o que fez o bloqueio por inatividade continuar sem funcionar depois de um upgrade que trazia a correção. Para testar: copiar o arquivo (`cp /etc/skel/.config/... ~/.config/...`) ou gerar uma VM nova, com conta nova.
 
 **A linha de boot da VM não é a da imagem.** O bootc-image-builder acrescenta `console=tty0 console=ttyS0` no qcow2; isso não vem do `kargs.d`. Com console serial o Plymouth alterna entre o splash e o modo texto de reserva (três pontos), e o que aparece muda de um boot para outro. Por isso o `config.toml` acrescenta `plymouth.ignore-serial-consoles` na mídia de teste: o Plymouth ignora o serial e desenha o splash na tela, como numa máquina real. É configuração da mídia, não da imagem publicada.
 
@@ -2218,7 +2154,7 @@ sudo bootc switch --enforce-container-sigpolicy ghcr.io/<owner>/arkmos:45
 
 A conta e o `/var/home` vêm do sistema de origem, e o assistente se dispensa sozinho (seção 12.1).
 
-**O que o rebase não traz é o `$HOME`.** Todo o resto chega igual, porque está declarado fora dele: pacotes, serviços habilitados, greetd, niri, Noctalia, firewall, docker, fontes, o tema do sistema (o dconf é banco de sistema), o `mimeapps.list` de `/etc/xdg` e os Flatpaks da lista, que são instalados por serviço de sistema. Fica de fora o que o `/etc/skel` semeia numa conta que já existia: a configuração do Noctalia (barra, dock, paleta do shell), o zsh e o starship, o `settings.json` do VS Code e o tema do btop. Um `cp -rn /etc/skel/. ~/` cobre isso. Nos caminhos de instalação do zero o problema não existe: a conta nasce depois da imagem, e o `useradd` — do Anaconda ou do assistente — copia o skel.
+**O que o rebase não traz é o `$HOME`.** Todo o resto chega igual, porque está declarado fora dele: pacotes, serviços habilitados, greetd, niri, Dux, firewall, docker, fontes, o tema do sistema (o dconf é banco de sistema), o `mimeapps.list` de `/etc/xdg` e os Flatpaks da lista, que são instalados por serviço de sistema. Fica de fora o que o `/etc/skel` semeia numa conta que já existia: a configuração do Dux (tema, dock, bloqueio, digital na tela de bloqueio), o zsh e o starship, o `settings.json` do VS Code e o tema do btop. Um `cp -rn /etc/skel/. ~/` cobre isso. Nos caminhos de instalação do zero o problema não existe: a conta nasce depois da imagem, e o `useradd` — do Anaconda ou do assistente — copia o skel.
 
 **O assistente do primeiro boot continua necessário nos três caminhos.** Quando o instalador já cria a conta, ele se dispensa em silêncio e faz só o que falta, o grupo `docker` (seção 12.1). Quando não cria — o `install to-disk` não tem instalador nenhum, e uma tela de conta pode ser pulada — ele é o que faz a máquina nascer usável em vez de inacessível. Removê-lo amarraria o projeto a um instalador específico.
 
@@ -2352,41 +2288,48 @@ arkmos/
 │   ├── patch-niri-session.sh      lista de variáveis no import-environment
 │   ├── trim-ujust.sh              recorta o menu do ujust
 │   ├── render-artwork.sh          splash de boot e wallpaper padrão
+│   ├── install-dux-i18n.sh        Dux em português (commits fixados)
+│   ├── dux-i18n/                  catálogos de tradução do Dux
 │   └── libfprint-etu906/          patch do leitor de digital 1c7a:05d5 (sha256)
 │
 └── files/                         copiado para dentro da imagem
     ├── etc/
     │   ├── greetd/config.toml
+    │   ├── greetd/niri.kdl        o niri da tela de login
     │   ├── hostname
     │   ├── locale.conf
     │   ├── vconsole.conf
     │   ├── niri/config.kdl
     │   ├── plymouth/plymouthd.conf
     │   ├── profile.d/mise.sh      ativação do mise no bash
-    │   ├── skel/                  defaults de VS Code, Noctalia e btop; ~/.zshrc vazio
+    │   ├── skel/                  defaults de VS Code, Dux, GTK, swappy e btop; ~/.zshrc vazio
     │   ├── xdg/mimeapps.list      aplicativos padrão por tipo de arquivo
     │   ├── xdg/xdg-terminals.list terminal padrão (foot)
     │   ├── xdg-desktop-portal/niri-portals.conf
-    │   └── yum.repos.d/           docker-ce e vscode, enabled=0
+    │   └── yum.repos.d/           docker-ce, vscode e os COPRs do Dux, enabled=0
     └── usr/
         ├── lib/
         │   ├── bootc/install/     filesystem raiz
-        │   ├── environment.d/     locale e XDG_DATA_DIRS do systemd --user
+        │   ├── environment.d/     locale, XDG_DATA_DIRS e interfaces do Dux do systemd --user
         │   ├── bootc/kargs.d/     argumentos de kernel
         │   ├── systemd/system/    firstboot, preinstall de Flatpaks, Num Lock, leitor de
         │   │                      digital, drop-ins
         │   ├── udev/rules.d/      leitor de digital 1c7a:05d5
         │   ├── systemd/system-preset/  sshd desligado
-        │   ├── sysusers.d/        grupo docker
+        │   ├── systemd/user/      drop-in do dms.service
+        │   ├── sysusers.d/        grupo docker (a conta greeter vem do pacote)
         │   └── tmpfiles.d/        conteúdo de /var
         ├── libexec/
         │   ├── arkmos-firstboot
         │   └── arkmos-greeter
+        ├── share/dms/cli-policy.json  comandos do dms bloqueados
         ├── share/ublue-os/just/     60-custom.just, receitas do ujust
         ├── share/flatpak/preinstall.d/
         │   └── arkmos.preinstall  Flatpaks que acompanham o sistema
         ├── share/arkmos/
-        │   ├── noctalia-greeter*.toml  tela de login e sua aparência inicial
+        │   ├── dux/               tema Tokyo Night, semente da tela de login e as
+        │   │                      interfaces traduzidas (geradas no build)
+        │   ├── flatpak-overrides/ permissões globais e por aplicativo
         │   ├── starship.toml      prompt
         │   ├── fprintd-etu906.env ambiente do fprintd para o leitor 1c7a:05d5
         │   └── zsh/               configuração do shell, em módulos
@@ -2516,6 +2459,20 @@ Galaxy Book6 Pro, depois da instalação (seção 35.2.6):
 - o `%post` do kickstart tira o `nomodeset`, que o Anaconda copiava da linha de boot da mídia e que deixava a sessão com a tela preta (seção 31);
 - leitor de digital `1c7a:05d5`, com uma libfprint própria só para ele, `fprintd` e a digital no `sudo` (seção 10.1).
 
+Troca do shell, do Noctalia 5.0.1 para o Dux 2.1.2 (seções 8.2 e 8.3), testada antes numa branch:
+
+- o Dux sobe pelo `dms.service`, é o agente polkit (o `mate-polkit` saiu) e o daemon de notificações; os atalhos chamam o shell por IPC (seção 8.1);
+- a tela de login é o Dux Greeter, sobre um niri próprio, com a conta `greeter`, o `sysusers` a cada boot para quem chega por `bootc switch`, e a aparência inicial semeada em `/var/cache/dms-greeter`. O Noctalia Greeter, compilado no build, saiu com o estágio de compilação dele;
+- o Dux Files no lugar do Nautilus, como gerenciador e como seletor de arquivos; `file-roller`, `sushi` e o drop-in do `localsearch` saíram junto (seção 25.1);
+- Dux Calendar e Dux Search como serviços de usuário;
+- shell, login, arquivos e agenda em português por uma interface traduzida no build (seção 11.2);
+- Google Sans Flex como fonte da interface, no lugar da Adwaita Sans (seção 14);
+- os programas GTK com as cores Tokyo Night e os botões de janela do Dux, pelo `gtk.css` do skel (seção 26.1);
+- captura com anotação pelo `dms screenshot` com o `swappy` (seção 25);
+- digital na tela de bloqueio do Dux ligada no skel, e no login como opção do Dux, desligada (seção 10.1).
+
+O que ficou para trás: a barra e o dock personalizados do Noctalia, os cantos que trocavam de coluna e o sync automático da aparência para o login (seção 26). Conta que já existia não recebe o skel do Dux, e abre no tema padrão dele até copiar `~/.config/dms/settings.json` e `~/.local/state/dms/session.json` do `/etc/skel` (seção 31).
+
 Fecha com o teste na sala de aula: projetor pelo `Fn+F7` e a rede com o MAC cadastrado.
 ---
 
@@ -2540,24 +2497,28 @@ ausência de podman-docker
 ausência da pilha NVIDIA
 zsh funcionando sem rede
 tema do Plymouth e conteúdo do initramfs (tema, ostree, ABNT2, /root)
-wallpaper padrão e config do Noctalia semeados, sem avisos do validador
-Nautilus atendendo org.freedesktop.FileManager1
+wallpaper padrão e config do Dux semeados, com chaves que o Dux conhece
+Dux Files atendendo org.freedesktop.FileManager1 e o seletor de arquivos
 pastas do usuário em português e overlay do niri com títulos traduzidos
-Discos, gerenciador de compactação e assistente de impressão; barramento do
-  sistema ainda no dbus-broker
+Discos e assistente de impressão; barramento do sistema ainda no dbus-broker
 ícones Papirus-Dark nos três caminhos de leitura, pastas em violeta
-esquema Tokyo-Night declarado e existente na lista do Noctalia; templates de
-  paleta certos ligados e os de foot e niri fora; anel de foco no roxo do
-  esquema; cor de destaque roxa no dconf; override que deixa o Flatpak ler o
-  tema da conta; papel de parede
-  padrão dentro da pasta declarada, com as outras imagens ao lado
+tema Tokyo Night do Dux no skel e na semente do login; templates do matugen
+  de foot, niri e VS Code fora; botões de janela do Dux nos programas GTK;
+  cor de destaque roxa no dconf; override que deixa o Flatpak ler o tema da
+  conta; WebP no Qt; papel de parede padrão, com as outras coleções ao lado
 Flatpaks declarados legíveis pelo flatpak preinstall, padrões de aplicativo
   apontando para eles, libfuse.so.2 para AppImage, capturas em pt-BR
-componentes de uso diário (gvfs-mtp/smb/fuse, sushi, miniaturas de PDF,
+componentes de uso diário (gvfs-mtp/smb/fuse, miniaturas de PDF,
   Tailscale, gcr-ssh-agent, xdg-terminal-exec, btop, Carlito e Caladea)
 sshd desligado também no preset, firewall na zona FedoraWorkstation
-lançador e bloqueio do Noctalia nos atalhos, bloqueio por inatividade ligado
-menu sem as entradas que não abrem nada, com as configurações do Noctalia
+lançador, painel, sessão e bloqueio do Dux nos atalhos, bloqueio por
+  inatividade e digital na tela de bloqueio ligados
+Dux, busca e agenda como serviço; um só agente polkit e um só daemon de
+  notificações; comandos do dms que reescreveriam o /etc bloqueados
+Dux em português, sem texto faltando; Google Sans Flex declarada e resolvida
+conta do greeter recriada pelo sysusers numa máquina já instalada; rótulo
+  SELinux do estado do greeter
+menu sem as entradas que não abrem nada
 ```
 
 ## 35.2 Validado em VM
@@ -2746,10 +2707,15 @@ câmera                 como na live: sem driver para o SC200PC
   Os milhares de `Failed to import buffer for scan-out` do compositor do greeter não têm relação: aparecem igual nos boots em que o login funcionou, nos dois kernels.
 - **Splash de boot com cara de baixa resolução.** O Fedora traz `UseSimpledrmNoLuks=1`, e o Plymouth desenha no framebuffer do firmware. Além disso, a arte do tema é PNG em escala 1, ampliada numa tela HiDPI. Não investigado.
 - **Leitor de digital, o caminho do teste:** biblioteca compilada num container Fedora 45, o `fprintd` instalado com `bootc usr-overlay`, e o drop-in em `/run`. Três tropeços, que a imagem evita: o rótulo SELinux da cópia (seção 10.1), e o D-Bus e o polkit, que só enxergam o serviço e as ações do `fprintd` instalados com o sistema rodando depois de `ReloadConfig` e de reiniciar o `polkit`.
+- **Suspensão:** 12 min 44 s em s2idle com a tampa fechada, 99,5% do tempo no estado de menor consumo (`last_hw_sleep`), bateria parada em 47%, e o leitor de digital funcionando na volta.
+- **Dux, a partir da imagem local (2026-12-12):** login pelo Dux Greeter com o teclado `br`; sessão, lançador, central, notificações e `Super+E` (Dux Files); captura com anotação; tela de bloqueio pelo dedo e pela senha; `sudo` pelo dedo; suspensão pela tampa (55 s em s2idle, 52,6 s no estado de menor consumo) e desbloqueio pelo dedo na volta. Conferido por quem usa a máquina. A conta, criada com o Noctalia, recebeu o skel do Dux por cópia, com backup do que foi substituído. As transparências e o desfoque escolhidos ali foram para o skel (seção 26.1).
+  - **O `bootc switch` para o mesmo nome não faz nada.** Com o sistema já em `localhost/arkmos:dev`, o switch terminou em um segundo sem erro, e o reboot voltou à imagem anterior. Para o mesmo nome com conteúdo novo, o comando é `bootc upgrade`.
 
 ## 35.3 Não validado ainda
 
 ```text
+o Dux no hardware: uma noite suspenso; e conta nova
+  criada já com o Dux (o notebook recebeu o skel por cópia)
 ISO com a correção do fstab e da compressão no %post (seção 6): o kickstart
   foi conferido fora do Anaconda, mas a instalação não foi ensaiada
 cadastro de uma impressora de verdade
@@ -2767,9 +2733,10 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 2. Gerar uma ISO nova e ensaiar em VM a correção do fstab e da compressão: depois de instalar, `findmnt -M /sysroot` com `compress=zstd:1` e `systemctl --failed` vazio.
 3. **Galaxy Book6 Pro**: instalado em 2026-12-11 (seção 35.2.6). Cada item abaixo é testado primeiro com `bootc usr-overlay`, que dá um `/usr` gravável até o reboot, e só entra no `Containerfile` se funcionar. O que funcionar também vai para o [docs/galaxy-book6-pro.md](docs/galaxy-book6-pro.md), para quem não usa o Arkmos.
 4. Book6, **câmera**: escolher um dos drivers da comunidade para o SC200PC e decidir como ele entra numa imagem imutável. Precisa ser compilado no build, contra o kernel da imagem (akmods/kmod), porque DKMS não funciona aqui. Os dois projetos instalam um `ipu-bridge.ko` próprio, então só um deles pode entrar.
-5. Book6, **digital**: na imagem (seção 10.1), conferido no notebook a partir da imagem local: o leitor sem o `usr-overlay`, a tela de bloqueio do Noctalia pelo dedo e pela senha, e o `sudo` pelo dedo e caindo na senha. Falta o leitor depois de suspender. A economia de energia do leitor (`ID_AUTOSUSPEND`, que o patch põe no hwdb do upstream) ficou de fora até ser testada. Acompanhar a [issue #899](https://gitlab.freedesktop.org/libfprint/libfprint/-/work_items/899): com o leitor no upstream, a biblioteca própria sai.
+5. Book6, **digital**: na imagem (seção 10.1), conferido no notebook a partir da imagem local: o leitor sem o `usr-overlay`, a tela de bloqueio do Noctalia pelo dedo e pela senha, o `sudo` pelo dedo e caindo na senha, e o leitor depois de suspender. Com o Dux, a tela de bloqueio foi refeita (seção 35.2.6); a opção de digital no login também foi testada, e pede a senha do chaveiro logo depois (seção 10.1). A economia de energia do leitor (`ID_AUTOSUSPEND`, que o patch põe no hwdb do upstream) ficou de fora até ser testada. Acompanhar a [issue #899](https://gitlab.freedesktop.org/libfprint/libfprint/-/work_items/899): com o leitor no upstream, a biblioteca própria sai.
 6. Book6, **microfone interno**: resolvido pelo `alsa-ucm` 1.2.16.1 da base (seção 35.2.6). Nada a fazer.
 7. Book6, **PSR no kernel 7.3.8** (seção 35.2.6): a cada kernel novo, testar sem o `xe.enable_psr=0` (no GRUB, `e`, e apagar o argumento só naquele boot). Sem riscos, o argumento sai da máquina.
+8. **Dux no notebook**: validado na imagem local (seção 35.2.6). Falta o que a seção 35.3 lista, e refazer, se fizer falta, a barra e os cantos que trocavam de coluna (seção 26.2).
 
 ## Longo prazo
 
@@ -2790,7 +2757,7 @@ O Arkmos somente deve ser considerado `1.0.0` quando:
 - usuário for criado corretamente;
 - locale, teclado e timezone estiverem corretos;
 - Niri estiver estável;
-- Noctalia estiver integrado;
+- Dux estiver integrado;
 - aplicações essenciais estiverem definidas e declaradas;
 - atualização via `bootc upgrade` estiver validada;
 - rollback estiver validado;
@@ -2809,8 +2776,10 @@ Uma imagem, sem NVIDIA          variante descontinuada em 2026-12 (seção 24)
 Fedora bootc                    sistema como imagem, atualizável e reversível
 Btrfs                           snapshots do /var, que o bootc não cobre
 Niri                            compositor
-Noctalia                        shell do desktop
-greetd + Noctalia Greeter       login; tuigreet de recuperação (seção 8.3)
+Dux                             shell do desktop, arquivos, agenda (seção 8.2);
+                                Noctalia até 2026-12
+greetd + Dux Greeter            login sobre um niri próprio; tuigreet de
+                                recuperação (seção 8.3)
 Docker CE real                  Laravel Sail (seção 15)
 VS Code na imagem               terminal integrado precisa do docker do host;
                                 redistribuição assumida conscientemente (seção 28.4)

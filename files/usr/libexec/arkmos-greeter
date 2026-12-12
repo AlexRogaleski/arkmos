@@ -20,8 +20,8 @@
 #
 # Sobre o que dá para fazer aqui: o tuigreet desenha na console do kernel —
 # 16 cores, sem tipografia própria, sem gráficos. Não existe tela de login
-# bonita neste ponto. O login gráfico de verdade é o Noctalia Greeter, ainda
-# na fila (PROJECT.md, seção 8.3).
+# bonita neste ponto. O login gráfico de verdade é o do Dux
+# (PROJECT.md, seção 8.3); este é o de recuperação.
 
 exec tuigreet \
     --greeting 'Arkmos' \

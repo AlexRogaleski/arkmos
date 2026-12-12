@@ -1,0 +1,77 @@
+{
+  "Authenticating...": {
+    "Authenticating...": "Autenticando..."
+  },
+  "Authentication error - try again": {
+    "Authentication error - try again": "Erro na autenticação - tente novamente"
+  },
+  "Authentication failed - attempt %1 of %2": {
+    "Authentication failed - attempt %1 of %2": "Falha na autenticação - tentativa %1 de %2"
+  },
+  "Authentication failed - lockout can occur": {
+    "Authentication failed - lockout can occur": "Falha na autenticação - a conta pode ser bloqueada"
+  },
+  "Authentication failed - try again": {
+    "Authentication failed - try again": "Falha na autenticação - tente novamente"
+  },
+  "Auto-login": {
+    "Auto-login": "Login automático"
+  },
+  "Awaiting face authentication": {
+    "Awaiting face authentication": "Aguardando o reconhecimento facial"
+  },
+  "Awaiting fingerprint authentication": {
+    "Awaiting fingerprint authentication": "Aguardando a impressão digital"
+  },
+  "Awaiting fingerprint or security key authentication": {
+    "Awaiting fingerprint or security key authentication": "Aguardando a impressão digital ou a chave de segurança"
+  },
+  "Awaiting security key authentication": {
+    "Awaiting security key authentication": "Aguardando a chave de segurança"
+  },
+  "Back to user list": {
+    "Back to user list": "Voltar à lista de usuários"
+  },
+  "Face recognition": {
+    "Face recognition": "Reconhecimento facial"
+  },
+  "Fingerprint": {
+    "Fingerprint": "Impressão digital"
+  },
+  "Hide password": {
+    "Hide password": "Ocultar senha"
+  },
+  "Keyboard": {
+    "Keyboard": "Teclado"
+  },
+  "Logging in...": {
+    "Logging in...": "Entrando..."
+  },
+  "Login": {
+    "Login": "Entrar"
+  },
+  "Not listed?": {
+    "Not listed?": "Não está na lista?"
+  },
+  "Password...": {
+    "Password...": "Senha..."
+  },
+  "Power Options": {
+    "Power Options": "Opções de energia"
+  },
+  "Security key": {
+    "Security key": "Chave de segurança"
+  },
+  "Select user...": {
+    "Select user...": "Selecione o usuário..."
+  },
+  "Show password": {
+    "Show password": "Mostrar senha"
+  },
+  "Too many failed attempts - account may be locked": {
+    "Too many failed attempts - account may be locked": "Muitas tentativas erradas - a conta pode estar bloqueada"
+  },
+  "Username...": {
+    "Username...": "Nome de usuário..."
+  }
+}

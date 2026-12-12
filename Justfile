@@ -152,7 +152,7 @@ run-vm:
         -drive if=pflash,format=raw,unit=1,file={{ outdir }}/OVMF_VARS.fd \
         -drive file={{ outdir }}/qcow2/disk.qcow2,if=virtio,format=qcow2 \
         -device virtio-vga-gl,xres=1920,yres=1080 \
-        -display gtk,gl=on,grab-on-hover=on \
+        -display gtk,gl=on,grab-on-hover=on,full-screen=on \
         -device virtio-net,netdev=n0 -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 \
         -usb -device usb-tablet
 

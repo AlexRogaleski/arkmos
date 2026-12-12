@@ -1,0 +1,38 @@
+// Arkmos: o niri da tela de login. O dms-greeter acrescenta a ele o comando
+// que abre a interface.
+hotkey-overlay {
+    skip-at-startup
+}
+
+environment {
+    DMS_RUN_GREETER "1"
+}
+
+input {
+    keyboard {
+        xkb {
+            layout "br"
+        }
+        numlock
+    }
+
+    touchpad {
+        tap
+        natural-scroll
+    }
+}
+
+cursor {
+    xcursor-theme "Bibata-Modern-Ice"
+    xcursor-size 24
+}
+
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+layout {
+    background-color "#000000"
+}

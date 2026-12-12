@@ -1,11 +1,8 @@
 # Sessão do greeter.
 #
-# 'user' é a conta sob a qual o tuigreet roda, e no Fedora ela se chama
-# 'greetd' — não 'greeter'. O README do tuigreet e a maioria dos tutoriais
-# usam 'greeter' porque é o nome convencional em outras distribuições; aqui
-# quem manda é /usr/lib/sysusers.d/greetd.conf, entregue pelo pacote:
-#
-#   u greetd - "greetd daemon" /var/lib/greetd
+# 'user' é a conta da tela de login. A do Dux se chama 'greeter', criada pelo
+# pacote dux-greeter (/usr/lib/sysusers.d/dms-greeter.conf); a 'greetd' é a do
+# pacote greetd do Fedora, usada pela recuperação por tuigreet.
 #
 # Errar este nome não produz erro de configuração: o greetd sobe, falha ao
 # abrir a sessão do greeter, reinicia 5 vezes e desiste por start-limit-hit.
@@ -16,16 +13,16 @@
 # restrito que o TOML 1.0 e aborta com "expected equals sign on line, but
 # found none" em construções que outros parsers aceitam.
 #
-# A tela de login é o Noctalia Greeter, gráfico, que sobe um compositor wlroots
-# próprio e acompanha o tema do Noctalia. Ele se configura por
-# /var/lib/noctalia-greeter/greeter.toml — entregue pelo tmpfiles.d a partir de
-# /usr/share/arkmos/noctalia-greeter.toml — e não por argumentos aqui.
+# A tela de login é a do Dux, sobre um niri próprio (niri.kdl). O '-c' aponta
+# para a cópia traduzida da interface (build_files/install-dux-i18n.sh), e o
+# tema fica em /var/cache/dms-greeter, semeado pelo tmpfiles.d.
 #
 # CAMINHO DE RECUPERAÇÃO: se o greeter gráfico falhar, o getty assume a vt1
 # pelo OnFailure (ver greetd.service.d/). Para voltar ao greeter de console,
-# que continua instalado, troque o command por:
+# que continua instalado, troque as duas linhas do fim por:
 #
 #     command = "/usr/libexec/arkmos-greeter"
+#     user = "greetd"
 #
 # Isso é tuigreet, que não depende de GPU nem de compositor.
 #
@@ -35,5 +32,5 @@
 vt = 1
 
 [default_session]
-command = "/usr/bin/noctalia-greeter-session"
-user = "greetd"
+command = "/usr/bin/dms-greeter --command niri -C /etc/greetd/niri.kdl -c /usr/share/arkmos/dux/greeter"
+user = "greeter"

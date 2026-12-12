@@ -1,0 +1,46 @@
+{
+  "currentThemeName": "custom",
+  "currentThemeCategory": "custom",
+  "customThemeFile": "/usr/share/arkmos/dux/tokyo-night.json",
+  "clockFormat": "24h",
+  "settingsConfigVersion": 42,
+  "useAutoLocation": true,
+  "niriLayoutGapsOverride": 16,
+  "niriLayoutRadiusOverride": 8,
+  "niriLayoutBorderSize": 3,
+  "acLockTimeout": 600,
+  "acMonitorTimeout": 660,
+  "batteryLockTimeout": 600,
+  "batteryMonitorTimeout": 660,
+  "lockBeforeSuspend": true,
+  "blurEnabled": true,
+  "blurBorderEnabled": true,
+  "blurStrength": 157,
+  "popupTransparency": 0.5,
+  "foregroundLayerTransparency": 0.35,
+  "enableFprint": true,
+  "matugenTemplateNiri": false,
+  "matugenTemplateFoot": false,
+  "matugenTemplateVscode": false,
+  "notificationRules": [
+    {
+      "enabled": true,
+      "field": "appName",
+      "pattern": "spotify",
+      "matchType": "contains",
+      "action": "ignore",
+      "urgency": "default",
+      "bypassDnd": false
+    }
+  ],
+  "dockConfigs": [
+    {
+      "id": "dock",
+      "name": "Dock",
+      "enabled": true,
+      "position": 1,
+      "autoHide": true,
+      "transparency": 0.25
+    }
+  ]
+}

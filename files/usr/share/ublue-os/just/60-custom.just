@@ -27,7 +27,7 @@ arkmos-apply-defaults:
     # recebe esse padrão sozinha.
     #
     # O -n é o ponto: nunca sobrescreve arquivo que já existe. Quem mexeu na
-    # configuração do Noctalia ou no .zshrc continua com a sua versão.
+    # configuração do Dux ou no .zshrc continua com a sua versão.
     cp -rn /etc/skel/. "$HOME"/ 2>/dev/null || true
     echo "Padrões da imagem copiados para $HOME."
     echo "O que você já tinha editado ficou como estava."

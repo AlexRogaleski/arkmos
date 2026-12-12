@@ -286,17 +286,8 @@ layout {
 // which may be more convenient to use.
 // See the binds section below for more spawn examples.
 
-// Noctalia: não sobe daqui, e sim pelo noctalia.service, que o reinicia se
-// morrer (PROJECT.md §8.2). Substitui a waybar que a config de exemplo
-// iniciava aqui.
-
-// Agente de autenticação do polkit.
-//
-// Iniciado aqui porque o autostart XDG que o pacote entrega tem
-// OnlyShowIn=MATE, e XDG_CURRENT_DESKTOP=niri não casa com isso — ou seja, o
-// agente nunca subiria sozinho nesta sessão. Sem agente, toda ação que exige
-// autorização falha sem mostrar nada: nenhuma janela, nenhum erro visível.
-spawn-at-startup "/usr/libexec/polkit-mate-authentication-agent-1"
+// Dux: não sobe daqui, e sim pelo dms.service, que o reinicia se morrer
+// (PROJECT.md §8.2). O agente do polkit é o dele.
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
@@ -333,7 +324,7 @@ prefer-no-csd
 // Arkmos: na pasta de imagens em português. O padrão do niri é um caminho fixo
 // em inglês, que não segue o xdg-user-dirs: criaria um ~/Pictures ao lado do
 // ~/Imagens. "Capturas de tela" é o nome que o GNOME usa, e é a mesma pasta
-// das capturas do Noctalia (Shift+Print), configurada no arkmos.toml do skel.
+// das capturas do Dux (DMS_SCREENSHOT_DIR, em /usr/lib/environment.d).
 screenshot-path "~/Imagens/Capturas de tela/Captura de tela de %Y-%m-%d %H-%M-%S.png"
 
 // You can also set this to null to disable saving screenshots to disk.
@@ -379,6 +370,7 @@ window-rule {
     match app-id=r#"^nm-connection-editor$"#
     match app-id=r#"^wdisplays$"#
     match app-id=r#"^zenity$"#
+    match app-id=r#"^swappy$"#
     match app-id=r#"^system-config-printer"#
     match app-id=r#"^org\.gnome\.Calculator$"#
     open-floating true
@@ -394,10 +386,10 @@ window-rule {
     open-maximized true
 }
 
-// Arkmos: Nautilus levemente translúcido, como o terminal.
+// Arkmos: a central de configurações e o bloco de notas do Dux, flutuando.
 window-rule {
-    match app-id=r#"^org\.gnome\.Nautilus$"#
-    opacity 0.9
+    match app-id=r#"^dev\.duxlabs\.shell$"#
+    open-floating true
 }
 
 // Arkmos: cantos arredondados em todas as janelas.
@@ -447,25 +439,22 @@ binds {
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Abrir um terminal: foot" { spawn "foot"; }
-    // Arkmos: o Nautilus é o gerenciador de arquivos da imagem. --new-window
-    // porque ele pode já estar rodando como serviço D-Bus, e aí sem a flag só
-    // traria para a frente uma janela que talvez nem exista.
-    Mod+E hotkey-overlay-title="Abrir o gerenciador de arquivos: Nautilus" { spawn "nautilus" "--new-window"; }
+    Mod+E hotkey-overlay-title="Abrir o gerenciador de arquivos" { spawn "dfiles" "open" "--new-window"; }
     // Arkmos: o Chrome é Flatpak, e o 'flatpak run' funciona sem depender de o
     // diretório de exports estar no PATH da sessão.
     Mod+B hotkey-overlay-title="Abrir o navegador: Chrome" { spawn "flatpak" "run" "com.google.Chrome"; }
-    // Arkmos: notificações, Wi-Fi, Bluetooth e som, no painel do Noctalia.
-    Mod+N hotkey-overlay-title="Abrir a central de controle" { spawn "noctalia" "msg" "panel-toggle" "control-center"; }
+    // Arkmos: notificações, Wi-Fi, Bluetooth e som, no painel do Dux.
+    Mod+N hotkey-overlay-title="Abrir as notificações" { spawn "dms" "ipc" "call" "notifications" "toggle"; }
+    Mod+A hotkey-overlay-title="Abrir a central de controle" { spawn "dms" "ipc" "call" "control-center" "toggle"; }
     // Arkmos: modo dos monitores (duplicar, estender, só um). O Fn+F7 emite
     // XF86Display ou Super+P, conforme o notebook; os dois abrem a mesma janela.
     Mod+P hotkey-overlay-title="Modo dos monitores" { spawn "arkmos-display"; }
     XF86Display hotkey-overlay-title=null { spawn "arkmos-display"; }
-    // Arkmos: o lançador e o bloqueio são os do Noctalia. A configuração de
-    // exemplo do niri apontava para o fuzzel e o swaylock, dois programas à
-    // parte, com outra aparência, e o lançador do Noctalia ficava sem atalho.
-    Mod+D hotkey-overlay-title="Abrir o lançador" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
-    Mod+Space hotkey-overlay-title=null { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
-    Super+Alt+L hotkey-overlay-title="Bloquear a tela" { spawn "noctalia" "msg" "session" "lock"; }
+    // Arkmos: o lançador e o bloqueio são os do Dux, e não o fuzzel e o
+    // swaylock da configuração de exemplo do niri.
+    Mod+D hotkey-overlay-title="Abrir o lançador" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Mod+Space hotkey-overlay-title=null { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Super+Alt+L hotkey-overlay-title="Bloquear a tela" { spawn "dms" "ipc" "call" "lock" "lock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
     // Note: the entire command goes as a single argument. It's passed verbatim to `sh -c`.
@@ -717,10 +706,9 @@ binds {
     Ctrl+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
 
-    // Arkmos: captura com anotação, pelo Noctalia. Congela a tela, deixa
-    // desenhar e escrever por cima, e então copia ou salva. É o que o
-    // Spectacle fazia no KDE; ele depende do KWin e não serve aqui.
-    Shift+Print hotkey-overlay-title="Capturar e anotar" { spawn "noctalia" "msg" "screenshot-annotate"; }
+    // Arkmos: captura com anotação. O Dux congela a tela e recorta; o swappy
+    // deixa desenhar e escrever por cima, e então copia ou salva.
+    Shift+Print hotkey-overlay-title="Capturar e anotar" { spawn-sh "mkdir -p \"$DMS_SCREENSHOT_DIR\" && dms screenshot --stdout | swappy -f -"; }
 
     // Applications such as remote-desktop clients and software KVM switches may
     // request that niri stops processing the keyboard shortcuts defined here
@@ -732,11 +720,11 @@ binds {
     // which ensures niri always processes them, even when an inhibitor is active.
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 
-    // Arkmos: Mod+Shift+E abre o menu de sessão do Noctalia — desligar,
+    // Arkmos: Mod+Shift+E abre o menu de sessão do Dux — desligar,
     // reiniciar, suspender, sair —, no lugar do 'quit' do niri, que só sabe
     // sair. O 'quit' continua no Ctrl+Alt+Delete, com o título que o overlay
     // mostra e a confirmação do niri antes de sair.
-    Mod+Shift+E hotkey-overlay-title="Menu de sessão: desligar, reiniciar, sair" { spawn "noctalia" "msg" "panel-toggle" "session"; }
+    Mod+Shift+E hotkey-overlay-title="Menu de sessão: desligar, reiniciar, sair" { spawn "dms" "ipc" "call" "powermenu" "toggle"; }
     Ctrl+Alt+Delete hotkey-overlay-title="Sair do niri" { quit; }
 
     // Powers off the monitors. To turn them back on, do any input like
