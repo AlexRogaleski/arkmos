@@ -2708,14 +2708,14 @@ câmera                 como na live: sem driver para o SC200PC
 - **Splash de boot com cara de baixa resolução.** O Fedora traz `UseSimpledrmNoLuks=1`, e o Plymouth desenha no framebuffer do firmware. Além disso, a arte do tema é PNG em escala 1, ampliada numa tela HiDPI. Não investigado.
 - **Leitor de digital, o caminho do teste:** biblioteca compilada num container Fedora 45, o `fprintd` instalado com `bootc usr-overlay`, e o drop-in em `/run`. Três tropeços, que a imagem evita: o rótulo SELinux da cópia (seção 10.1), e o D-Bus e o polkit, que só enxergam o serviço e as ações do `fprintd` instalados com o sistema rodando depois de `ReloadConfig` e de reiniciar o `polkit`.
 - **Suspensão:** 12 min 44 s em s2idle com a tampa fechada, 99,5% do tempo no estado de menor consumo (`last_hw_sleep`), bateria parada em 47%, e o leitor de digital funcionando na volta.
-- **Dux, a partir da imagem local (2026-12-12):** login pelo Dux Greeter com o teclado `br`; sessão, lançador, central, notificações e `Super+E` (Dux Files); captura com anotação; tela de bloqueio pelo dedo e pela senha; `sudo` pelo dedo; suspensão pela tampa (55 s em s2idle, 52,6 s no estado de menor consumo) e desbloqueio pelo dedo na volta. Conferido por quem usa a máquina. A conta, criada com o Noctalia, recebeu o skel do Dux por cópia, com backup do que foi substituído. As transparências e o desfoque escolhidos ali foram para o skel (seção 26.1).
+- **Dux, a partir da imagem local (2026-12-12):** login pelo Dux Greeter com o teclado `br`; sessão, lançador, central, notificações e `Super+E` (Dux Files); captura com anotação; tela de bloqueio pelo dedo e pela senha; `sudo` pelo dedo; suspensão pela tampa (55 s em s2idle, 52,6 s no estado de menor consumo) e desbloqueio pelo dedo na volta. Uma noite suspenso: 4 h 07 min em s2idle, sem nenhum despertar no journal, e a bateria de 37% para 35% — com os 78,8 Wh da bateria, cerca de 0,4 W, ou uns 12% por dia. Conferido por quem usa a máquina. A conta, criada com o Noctalia, recebeu o skel do Dux por cópia, com backup do que foi substituído. As transparências e o desfoque escolhidos ali foram para o skel (seção 26.1).
   - **O `bootc switch` para o mesmo nome não faz nada.** Com o sistema já em `localhost/arkmos:dev`, o switch terminou em um segundo sem erro, e o reboot voltou à imagem anterior. Para o mesmo nome com conteúdo novo, o comando é `bootc upgrade`.
 
 ## 35.3 Não validado ainda
 
 ```text
-o Dux no hardware: uma noite suspenso; e conta nova
-  criada já com o Dux (o notebook recebeu o skel por cópia)
+o Dux numa conta nova, criada já com ele (a do notebook recebeu o skel por
+  cópia)
 ISO com a correção do fstab e da compressão no %post (seção 6): o kickstart
   foi conferido fora do Anaconda, mas a instalação não foi ensaiada
 cadastro de uma impressora de verdade
