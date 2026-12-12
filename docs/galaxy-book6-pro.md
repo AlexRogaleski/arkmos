@@ -7,6 +7,7 @@ Cada item diz em que versões foi testado. Os comandos para Ubuntu não foram te
 | Item | Situação | Seção |
 |---|---|---|
 | Vídeo (Arc B390, driver `xe`) | funciona, mas o instalador pode precisar de `nomodeset` | [1](#1-vídeo-e-o-nomodeset-da-instalação) |
+| Riscos coloridos na tela (kernel 7.3.8) | resolvido com `xe.enable_psr=0` | [1.1](#11-riscos-coloridos-na-tela-psr) |
 | Som: alto-falantes, P2, HDMI | funciona com kernel ≥ 7.2.12 ou ≥ 7.3 | [2](#2-som) |
 | Microfone interno | funciona | [2](#2-som) |
 | Leitor de digital | funciona com uma libfprint compilada à parte | [3](#3-leitor-de-digital) |
@@ -18,7 +19,7 @@ Cada item diz em que versões foi testado. Os comandos para Ubuntu não foram te
 Modelo        Samsung Galaxy Book6 Pro, NP960XJG-LG1BR
 CPU/GPU       Intel Core Ultra série 3 (Panther Lake), Arc B390
 BIOS          PAMB.2.7.77.377
-Kernel        7.3.6 (Fedora 45)
+Kernel        7.3.6 e 7.3.8 (Fedora 45)
 linux-firmware 20261124
 alsa-ucm      1.2.16.1
 PipeWire      1.6.12
@@ -57,6 +58,30 @@ sudo update-grub
 ```
 
 Confira depois do reboot: `cat /proc/cmdline` não deve ter `nomodeset`, e `ls -l /sys/class/drm/card*/device/driver` deve apontar para `xe`.
+
+### 1.1 Riscos coloridos na tela (PSR)
+
+No kernel **7.3.8** aparecem riscos horizontais coloridos ao mexer o mouse e em qualquer atualização da tela. No 7.3.6 isso não acontecia. A causa é o PSR (*Panel Self Refresh*), em que o painel guarda o último quadro e atualiza só o que mudou. O código de PSR do driver mudou no 7.3.7 e no 7.3.8. Nos dois kernels, o `dmesg` mostra `Selective fetch area calculation failed in pipe A`.
+
+O que resolve é desligar o PSR:
+
+```bash
+# Fedora (Workstation, KDE e outras edições tradicionais)
+sudo grubby --update-kernel=ALL --args=xe.enable_psr=0
+
+# Fedora Atomic
+sudo rpm-ostree kargs --append=xe.enable_psr=0
+
+# Ubuntu e derivados: acrescente xe.enable_psr=0 em GRUB_CMDLINE_LINUX_DEFAULT
+sudoedit /etc/default/grub
+sudo update-grub
+```
+
+O custo é um pouco mais de bateria com a tela parada. Para testar antes de gravar, no menu do GRUB aperte `e`, acrescente o argumento no fim da linha `linux` e inicie com `Ctrl+X`: vale só para aquele boot.
+
+**Não use `xe.enable_psr2_sel_fetch=0`.** Ele parece a opção mais suave, porque desliga só a atualização parcial, mas aqui deixou a tela de login preta, só com o cursor: o PSR congelou no último quadro. `Ctrl+Alt+F2` abre um console para desfazer.
+
+A cada kernel novo, vale testar sem o argumento, pelo GRUB. Se os riscos não voltarem, tire-o de vez (`--remove-args` no `grubby`, `--delete` no `rpm-ostree`).
 
 ## 2. Som
 
