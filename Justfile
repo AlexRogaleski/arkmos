@@ -4,7 +4,10 @@ base := "ghcr.io/ublue-os/base-main:45"
 image := "localhost/arkmos"
 outdir := "output"
 tag := "dev"
-builder := "quay.io/centos-bootc/bootc-image-builder:latest"
+# Fixado no build de 2026-11-24: o de 2026-12-07 traz o rpm-4.19.1.1-30.el10,
+# que não instala pacotes do Fedora 45 ("error reading from file"); o -29 instala.
+# Voltar para :latest quando osbuild/image-builder#2879 for resolvida.
+builder := "quay.io/centos-bootc/bootc-image-builder@sha256:a829b782ecee4764edcac472d5672a76f20002143618fcfbd17dc1cc7319e642"
 
 # Origem da mídia de instalação ('iso'); build e verificações usam a local.
 publicado := "ghcr.io/alexrogaleski/arkmos:45"
