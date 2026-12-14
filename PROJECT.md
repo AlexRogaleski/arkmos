@@ -1357,7 +1357,7 @@ Os dois salvam em `~/Imagens/Capturas de tela`, o nome que o GNOME usa. O padrã
 
 Tolaria e Tabularis são AppImages, e ficam com quem usa: não entram na imagem nem na lista. Quem os integra é o **Gear Lever** (`it.mijorus.gearlever`), pré-instalado do Flathub: abrir um `.AppImage` com ele o move para `~/AppImages`, cria a entrada no menu com ícone, e ele atualiza e remove pela interface. Até 2026-12-14 a escolha registrada aqui era o [AppManager](https://github.com/kem-a/AppManager), um AppImage baixado do GitHub do autor; trocou porque o Gear Lever faz o mesmo e vem do Flathub, em que a imagem já confia, sem um segundo programa a baixar à parte.
 
-A imagem traz a `fuse-libs`, que a base não tem. AppImages com o runtime clássico a carregam para se montar, e sem ela nem abrem: `dlopen(): error loading libfuse.so.2`. O AppManager usa um runtime novo e não depende dela.
+A imagem traz a `fuse-libs`, que a base não tem. AppImages com o runtime clássico a carregam para se montar, e sem ela nem abrem: `dlopen(): error loading libfuse.so.2`.
 
 ### AnyDesk sob o niri
 
