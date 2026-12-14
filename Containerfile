@@ -118,7 +118,6 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         brightnessctl \
         playerctl \
         cliphist \
-        swappy \
         jetbrains-mono-fonts \
         google-noto-emoji-fonts \
         google-carlito-fonts \
@@ -313,12 +312,11 @@ RUN printf '\n%s\n%s\n' \
 
 # Tira do menu as entradas que não servem (§25). O build falha se um pacote
 # renomear o arquivo.
-RUN for f in foot-server footclient swappy; do \
+RUN for f in foot-server footclient; do \
         sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' "/usr/share/applications/$f.desktop" \
         && grep -qx 'NoDisplay=true' "/usr/share/applications/$f.desktop" \
         || exit 1; \
     done \
-    && sed -i 's/^Exec=.*/Exec=swappy -f %f/' /usr/share/applications/swappy.desktop \
     && sed -i '/^Name=Files$/a Name[pt_BR]=Arquivos\nComment[pt_BR]=Gerenciador de arquivos' \
         /usr/share/applications/dev.duxlabs.files.desktop \
     && sed -i '/^Name=Dux Calendar$/a Name[pt_BR]=Agenda\nComment[pt_BR]=Eventos, lembretes e agendas do Google' \
