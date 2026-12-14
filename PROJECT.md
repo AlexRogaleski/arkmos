@@ -1269,12 +1269,12 @@ Onde fica cada aplicativo em uso:
 **Galaxy Buds Client fora da lista, desde 2026-12-14.** Entrou porque o usuário usava os fones da Samsung, e saiu quando deixou de usá-los. A imagem não desinstala Flatpaks já instalados: em quem o tinha, ele fica até um `flatpak uninstall me.timschneeberger.GalaxyBudsClient`.
 
 | Editor de Texto do GNOME, Papers (PDF), Loupe (imagens), Showtime (vídeo), Calculadora | Flatpak |
-| Fedora Media Writer, LocalSend, Mecalin | Flatpak |
+| Fedora Media Writer, LocalSend, Teclas (treino de digitação; era o Mecalin, renomeado no Flathub) | Flatpak |
 | Monitor de sistema: btop, no lugar do htop da base | imagem |
-| Flatseal, Ignition (aplicativos no login), Bazaar (loja), Embellish (Nerd Fonts), DistroShelf (Distrobox) | Flatpak |
+| Flatseal, Ignition (aplicativos no login), Bazaar (loja), Embellish (Nerd Fonts), DistroShelf (Distrobox), Gear Lever (AppImages) | Flatpak |
 | Insync, MySQL Workbench | Distrobox, declarado num repositório privado (seção 16) |
 | Android Studio, Flutter via FVM | `$HOME`, sem container (seção 17.4) |
-| Tolaria, Tabularis | AppImage, pelo AppManager |
+| Tolaria, Tabularis | AppImage, pelo Gear Lever |
 | Captura de tela com anotação | Dux e Satty, no `Super+Shift+3` e `Super+Shift+4` |
 
 Lista declarada de Flatpaks:
@@ -1355,9 +1355,9 @@ Os dois salvam em `~/Imagens/Capturas de tela`, o nome que o GNOME usa. O padrã
 
 ### AppImage
 
-Tolaria e Tabularis são AppImages, e ficam com quem usa: não entram na imagem nem na lista. Quem os instala e atualiza é o [AppManager](https://github.com/kem-a/AppManager), também um AppImage, que se instala sozinho. Ele tem interface GTK4 e comandos de terminal (`app-manager install`, `app-manager --update-all`).
+Tolaria e Tabularis são AppImages, e ficam com quem usa: não entram na imagem nem na lista. Quem os integra é o **Gear Lever** (`it.mijorus.gearlever`), pré-instalado do Flathub: abrir um `.AppImage` com ele o move para `~/AppImages`, cria a entrada no menu com ícone, e ele atualiza e remove pela interface. Até 2026-12-14 a escolha registrada aqui era o [AppManager](https://github.com/kem-a/AppManager), um AppImage baixado do GitHub do autor; trocou porque o Gear Lever faz o mesmo e vem do Flathub, em que a imagem já confia, sem um segundo programa a baixar à parte.
 
-A imagem traz a `fuse-libs`, que a base não tem. AppImages com o runtime clássico a carregam para se montar, e sem ela nem abrem: `dlopen(): error loading libfuse.so.2`. O AppManager usa um runtime novo e não depende dela.
+A imagem traz a `fuse-libs`, que a base não tem. AppImages com o runtime clássico a carregam para se montar, e sem ela nem abrem: `dlopen(): error loading libfuse.so.2`.
 
 ### AnyDesk sob o niri
 
