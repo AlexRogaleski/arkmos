@@ -333,14 +333,14 @@ Personalizações em relação à configuração de exemplo:
 - `Mod+B` abre o Chrome, `Mod+N` as notificações do Dux e `Mod+A` a central de controle (Wi-Fi, Bluetooth, som). Até o Noctalia, o `Mod+N` abria a central, que lá incluía as notificações;
 - `Mod+Shift+E` abre o menu de sessão do Dux (desligar, reiniciar, suspender, sair), no lugar do `quit` do niri, que continua no `Ctrl+Alt+Delete`;
 - `Mod+D` e `Mod+Space` abrem o lançador do Dux, e `Super+Alt+L` bloqueia a tela pelo Dux. Os atalhos chamam o shell por IPC (`dms ipc call spotlight toggle`, `lock lock`, `control-center toggle`, `powermenu toggle`). A configuração de exemplo apontava para o fuzzel e o swaylock, dois programas à parte;
-- `Shift+Print` faz captura com anotação (seção 25);
+- `Super+Shift+3` anota a tela inteira e `Super+Shift+4` uma região, os atalhos do macOS (seção 25);
 - `Mod+Shift+A` mostra o overlay de atalhos do niri. O padrão do niri é `Mod+Shift+/`, que continua, mas no ABNT2 do Galaxy Book não há tecla de barra (a `/` é `AltGr+Q`), e o atalho ficava inalcançável; o `A` é de *atalhos*;
 - `Mod` + botões laterais do mouse (voltar/avançar) trocam de coluna, como `Mod+←`/`Mod+→`: dá para alternar entre os programas só com o mouse, segurando o Super. Ligados direto como botões do mouse no niri, e não remapeados para setas, então sem o Super continuam voltar/avançar no navegador. Testado com um Attack Shark R1 em 2026-10-13;
 - anel de foco de 3 px, com gradiente do azul ao roxo de destaque do Tokyo Night, e cantos arredondados de 8 px em todas as janelas, com `clip-to-geometry` para o conteúdo ser recortado no mesmo raio — sem ele o arredondamento fica só na moldura e o conteúdo aparece quadrado nos cantos. A mesma regra tem `draw-border-with-background false`: por padrão o niri pinta o anel de foco como um retângulo sólido atrás da janela, e o terminal e o Nautilus, translúcidos, ficavam opacos justamente quando focados;
 - `prefer-no-csd` ligado;
 - assistentes pequenos abrem flutuando no centro, e não como coluna de meia tela: Conexões de rede, wdisplays, a janela do modo dos monitores (zenity), o assistente de impressão e a Calculadora. Os ids foram conferidos com `niri msg windows`, abrindo cada um — o do wdisplays e o do zenity não são os que o binário sugere (`wdisplays` e `zenity`, e não `network.cycles.wdisplays` e `org.gnome.Zenity`). Outro aplicativo entra com mais um `match`, na imagem ou no `~/.config/niri/local.kdl` da conta;
 - programas de uso longo abrem com a coluna maximizada (`open-maximized`, o mesmo estado do `Mod+F`), e não em meia tela: Chrome, VS Code, OnlyOffice e Hylki. É a maximização com gaps e barra do Dux, e não tela cheia; o `Mod+F` volta a coluna para a largura padrão. O do OnlyOffice é `ONLYOFFICE`, e não o id do Flatpak. Ele roda pelo XWayland e, com a barra de título própria (`titlebar=custom`, o padrão), desenha uma moldura com margem transparente por dentro da coluna, mesmo maximizado até as bordas; com "usar barra de título do sistema" (`titlebar=system` no `DesktopEditors.conf` da conta, semeado pelo `/etc/skel`, seção 26.1) ele ocupa a coluna inteira. O Hylki fica na conta (seção 25), mas a regra está na imagem: sem o aplicativo, ela simplesmente não casa com nada. Diálogos com janela própria abrem flutuando pela heurística do niri, e o `open-maximized` não os alcança;
-- as janelas do próprio Dux (`dev.duxlabs.shell`: a central de configurações e o bloco de notas) abrem flutuando, e o `swappy`, da captura com anotação, também;
+- as janelas do próprio Dux (`dev.duxlabs.shell`: a central de configurações e o bloco de notas) abrem flutuando, e o Satty (`com.gabm.satty`), da captura com anotação, também;
 - dois `include optional=true` para a conta: `~/.config/niri/cursor.kdl`, que o `ujust arkmos-cursor` escreve, logo depois do bloco `cursor`, e `~/.config/niri/local.kdl` no fim, para ajustes próprios (atalhos, monitores) que vencem o resto. O `~/.config/niri/config.kdl` do skel inclui a configuração da imagem; um sem esse include a **substitui** inteira, e a conta deixa de receber as atualizações dela (seção 26.1).
 - o mesmo `config.kdl` do skel inclui, depois da imagem, o que a central de configurações do Dux grava em `~/.config/niri/dms/` (telas, atalhos, layout, alt-tab, regras de janela, cursor, entrada, animações e o papel de parede desfocado), todos com `optional=true` e por caminho relativo, porque o Dux não expande o `~`. O `colors.kdl` dele fica de fora: o anel de foco é o do Arkmos. O `just check` valida o skel sem esses arquivos e com eles.
 
@@ -1275,7 +1275,7 @@ Onde fica cada aplicativo em uso:
 | Insync, MySQL Workbench | Distrobox, declarado num repositório privado (seção 16) |
 | Android Studio, Flutter via FVM | `$HOME`, sem container (seção 17.4) |
 | Tolaria, Tabularis | AppImage, pelo AppManager |
-| Captura de tela com anotação | Dux e swappy, no `Shift+Print` |
+| Captura de tela com anotação | Dux e Satty, no `Super+Shift+3` e `Super+Shift+4` |
 
 Lista declarada de Flatpaks:
 
@@ -1335,7 +1335,6 @@ O `files/usr/lib/environment.d/20-arkmos-flatpak.conf` declara a lista completa 
 
 Algumas entradas aparecem no menu sem servir para nada, e recebem `NoDisplay=true` no build; o build falha se um pacote renomear o arquivo:
 - o modo servidor e o cliente do foot, que o pacote traz junto do terminal;
-- o swappy, que sem uma imagem não tem o que abrir: ele é a segunda metade do `Shift+Print`. O `Exec` passa a `swappy -f %f`, para o "Abrir com" de uma imagem funcionar.
 
 As entradas do Dux Files e do Dux Calendar ganham nome em português (Arquivos, Agenda). A configuração do shell aparece como `dev.duxlabs.shell`, e abre flutuando (seção 8.1).
 
@@ -1343,9 +1342,16 @@ O **nvtop**, monitor de GPU que vem da base, é um programa de terminal. Sem uma
 
 ### Captura de tela
 
-O niri captura sozinho: `Print` para uma região, `Ctrl+Print` para a tela e `Alt+Print` para a janela. Para anotar, `Shift+Print` chama o `dms screenshot`, que congela a tela e deixa escolher a região, e passa a imagem ao `swappy`, que deixa desenhar e escrever por cima, e então copia ou salva. É o papel que o Spectacle tinha no KDE; ele não está no Flathub e depende do KWin.
+O niri captura sozinho: `Print` para uma região, `Ctrl+Print` para a tela e `Alt+Print` para a janela. No Galaxy Book o `Print` divide a tecla com o `Insert` e pede `Fn`, e por isso a captura com anotação fica nos atalhos do macOS, que no Arkmos estavam livres (mover janela entre áreas é `Super+Ctrl+número`):
 
-Os dois salvam em `~/Imagens/Capturas de tela`, o nome que o GNOME usa. O padrão do niri era um caminho fixo em inglês, `~/Pictures/Screenshots`, que criaria um `~/Pictures` ao lado do `~/Imagens`; a do Dux vem da variável `DMS_SCREENSHOT_DIR` do `environment.d`, e a do swappy, do `~/.config/swappy/config` do skel, que vale para conta nova. O atalho cria a pasta antes, porque o swappy não a cria.
+- `Super+Shift+3`: o `dms screenshot full` captura a tela inteira, e o Satty a abre **em tela cheia**, no mesmo lugar — é como desenhar direto na tela. O recorte do Satty deixa só o trecho que importa;
+- `Super+Shift+4`: o `dms screenshot` congela a tela e deixa escolher a região, e o Satty a abre numa janela flutuante.
+
+O Satty anota com seta, retângulo, elipse, texto, marca-texto, borrar, caneta e **marcadores numerados** (1, 2, 3… a cada clique). `Enter` copia para a área de transferência e fecha; salvar grava na pasta de capturas. A captura vai a um arquivo temporário antes de chegar ao Satty: com `Esc` na seleção o Dux não devolve imagem, e o Satty, se abrisse, mostraria um erro de imagem vazia.
+
+**Por que o Satty.** Até 2026-12-14 era o swappy, no `Shift+Print`. No Noctalia a anotação era do próprio shell (`noctalia msg screenshot-annotate`), com numeração, e saiu com ele; o swappy não numera. O Satty não está no Fedora nem no Flathub: vem do release do GitHub, com versão e sha256 fixados em `build_files/install-upstream-bins.sh` (o checksum confere com o `digest` que a API da release publica). Usa o GTK 4 e o libadwaita da imagem. O `.desktop` dele já vem com `NoDisplay=true` e `Exec=satty -f %f`: fica fora do menu e aparece no "Abrir com" de uma imagem. Comparados e descartados: o Flameshot, que captura pelo portal e se encaixa mal no fluxo do Dux, já com histórico de problemas no Wayland; o Ksnip, Qt e com pouca atividade; e o Gradia, que embeleza mais do que anota.
+
+Os dois salvam em `~/Imagens/Capturas de tela`, o nome que o GNOME usa. O padrão do niri era um caminho fixo em inglês, `~/Pictures/Screenshots`, que criaria um `~/Pictures` ao lado do `~/Imagens`; a do Dux vem da variável `DMS_SCREENSHOT_DIR` do `environment.d`, e a do Satty, do `--output-filename` do atalho, com o mesmo padrão de nome do niri. O atalho cria a pasta antes, porque o Satty não a cria.
 
 ### AppImage
 
@@ -1546,7 +1552,7 @@ A barra e os painéis estão no padrão do Dux; a personalização que o Noctali
 - o **relógio** em 24 horas e a localização automática para o clima;
 - **transparência e desfoque**, escolhidos no notebook em 2026-12-12: painéis e pop-ups a 50% (`popupTransparency`), a camada da frente a 35% (`foregroundLayerTransparency`), o dock a 25% e o desfoque ligado, com a borda (`blurEnabled`, `blurBorderEnabled`, `blurStrength` 157). O desfoque é do niri: o Dux o escreve no `~/.config/niri/dms/layout.kdl`, e o `wpblur.kdl` põe a camada do papel de parede desfocado do Dux no fundo do niri (`place-within-backdrop`). Os dois entram pelos includes do skel (seção 8.1).
 
-Os cantos inferiores da tela trocavam de coluna no Noctalia (`[hot_corners]`, seção 34). Isso ainda não foi refeito no Dux.
+Os cantos inferiores da tela trocavam de coluna no Noctalia (`[hot_corners]`, seção 34). Não foram refeitos, porque não fazem falta: clicar na lateral da tela, no pedaço da coluna vizinha que fica à mostra, foca essa coluna, e o niri rola a vista até ela. É comportamento do niri, e não do Dux — o Dux não tem ação de canto nem de borda para colunas. Os *hot corners* do niri (`gestures { hot-corners }`) só abrem a visão geral, e ficam no padrão: o canto superior esquerdo. Notado no notebook em 2026-12-14.
 
 A regra das exportações do Noctalia continua valendo para o que entrar no skel: nada de papel de parede pessoal (arte de terceiro não entra no repositório, seção 28.4), nada de estado de máquina (último papel de parede, papel por monitor) e nada que grave nome de monitor ou coordenadas em pixels.
 
@@ -1622,7 +1628,7 @@ Já definidos: o esquema (Tokyo Night), os ícones (Papirus-Dark com pastas em v
 
 Falta:
 
-- **barra e painéis do Dux**, que estão no padrão dele; a personalização do Noctalia (seção 34) não foi refeita, e os cantos que trocavam de coluna também não;
+- **barra e painéis do Dux**, que estão no padrão dele; a personalização do Noctalia (seção 34) não foi refeita; os cantos que trocavam de coluna não fazem falta, porque o clique na lateral faz o mesmo (seção 26.2);
 - **cor de destaque em Flatpak libadwaita**, que depende do portal expor a chave (seção 26.1);
 - **layout da tela de bloqueio**, que é estado de máquina, por decisão (seção 34).
 
@@ -2363,7 +2369,7 @@ arkmos/
 │   └── check-image.sh             verificações, compartilhadas com o CI
 │
 ├── build_files/                   rodam no build e NÃO ficam na imagem
-│   ├── install-upstream-bins.sh   starship, lazygit, lazydocker (sha256)
+│   ├── install-upstream-bins.sh   starship, lazygit, lazydocker, mise, satty (sha256)
 │   ├── install-nerd-font.sh       JetBrains Mono patched (sha256)
 │   ├── install-cursor.sh          cursores Bibata Modern Ice e Classic (sha256)
 │   ├── install-nvim-plugins.sh    tokyonight.nvim e mini.nvim (commit)
@@ -2386,7 +2392,7 @@ arkmos/
     │   ├── niri/config.kdl
     │   ├── plymouth/plymouthd.conf
     │   ├── profile.d/mise.sh      ativação do mise no bash
-    │   ├── skel/                  defaults de VS Code, Dux, GTK, swappy e btop; ~/.zshrc vazio
+    │   ├── skel/                  defaults de VS Code, Dux, GTK e btop; ~/.zshrc vazio
     │   ├── xdg/mimeapps.list      aplicativos padrão por tipo de arquivo
     │   ├── xdg/xdg-terminals.list terminal padrão (foot)
     │   ├── xdg-desktop-portal/niri-portals.conf
@@ -2555,7 +2561,7 @@ Troca do shell, do Noctalia 5.0.1 para o Dux 2.1.2 (seções 8.2 e 8.3), testada
 - captura com anotação pelo `dms screenshot` com o `swappy` (seção 25);
 - digital na tela de bloqueio do Dux ligada no skel, e no login como opção do Dux, desligada (seção 10.1).
 
-O que ficou para trás: a barra e o dock personalizados do Noctalia, os cantos que trocavam de coluna e o sync automático da aparência para o login (seção 26). Conta que já existia não recebe o skel do Dux, e abre no tema padrão dele até copiar `~/.config/dms/settings.json` e `~/.local/state/dms/session.json` do `/etc/skel` (seção 31).
+O que ficou para trás: a barra e o dock personalizados do Noctalia e o sync automático da aparência para o login (seção 26). Conta que já existia não recebe o skel do Dux, e abre no tema padrão dele até copiar `~/.config/dms/settings.json` e `~/.local/state/dms/session.json` do `/etc/skel` (seção 31).
 
 Fecha com o teste na sala de aula: projetor pelo `Fn+F7` e a rede com o MAC cadastrado.
 ---
@@ -2825,7 +2831,7 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 5. Book6, **digital**: na imagem (seção 10.1), conferido no notebook a partir da imagem local: o leitor sem o `usr-overlay`, a tela de bloqueio do Noctalia pelo dedo e pela senha, o `sudo` pelo dedo e caindo na senha, e o leitor depois de suspender. Com o Dux, a tela de bloqueio foi refeita (seção 35.2.6); a opção de digital no login também foi testada, e pede a senha do chaveiro logo depois (seção 10.1). A economia de energia do leitor (`ID_AUTOSUSPEND`, que o patch põe no hwdb do upstream) ficou de fora até ser testada. Acompanhar a [issue #899](https://gitlab.freedesktop.org/libfprint/libfprint/-/work_items/899): com o leitor no upstream, a biblioteca própria sai.
 6. Book6, **microfone interno**: resolvido pelo `alsa-ucm` 1.2.16.1 da base (seção 35.2.6). Nada a fazer.
 7. Book6, **PSR no kernel 7.3.8** (seção 35.2.6): a cada kernel novo, testar sem o `xe.enable_psr=0` (no GRUB, `e`, e apagar o argumento só naquele boot). Sem riscos, o argumento sai da máquina.
-8. **Dux no notebook**: validado na imagem local (seção 35.2.6). Falta o que a seção 35.3 lista, e refazer, se fizer falta, a barra e os cantos que trocavam de coluna (seção 26.2).
+8. **Dux no notebook**: validado na imagem local (seção 35.2.6). Falta o que a seção 35.3 lista, e refazer, se fizer falta, a barra (seção 26.2). Os cantos que trocavam de coluna não fazem falta: o clique na lateral da tela faz o mesmo.
 
 ## Longo prazo
 
