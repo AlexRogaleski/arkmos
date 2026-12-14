@@ -802,10 +802,14 @@ check "capturas de tela na mesma pasta, em português" \
             || { echo "screenshot-path do niri fora de ~/Imagens/Capturas de tela"; exit 1; }
         grep -qx "DMS_SCREENSHOT_DIR=\${HOME}/Imagens/Capturas de tela" /usr/lib/environment.d/30-arkmos-dux.conf \
             || { echo "pasta de capturas do Dux diferente da do niri"; exit 1; }
-        grep -qx "save_dir=\$HOME/Imagens/Capturas de tela" /etc/skel/.config/swappy/config \
-            || { echo "pasta de capturas do swappy diferente da do niri"; exit 1; }
-        command -v swappy >/dev/null && grep -q "Shift+Print .*dms screenshot --stdout | swappy" /etc/niri/config.kdl \
-            || { echo "sem atalho para captura com anotação"; exit 1; }
+        for b in "Mod+Shift+3|dms screenshot full --stdout" "Mod+Shift+4|dms screenshot --stdout"; do
+            l=$(grep "^ *${b%%|*} " /etc/niri/config.kdl)
+            echo "$l" | grep -qF "${b#*|}" && echo "$l" | grep -qF "satty --filename" \
+                && echo "$l" | grep -qF "DMS_SCREENSHOT_DIR/Captura de tela de" \
+                || { echo "atalho de captura com anotação ausente: ${b%%|*}"; exit 1; }
+        done
+        satty --version >/dev/null || { echo "satty não executa"; exit 1; }
+        ! rpm -q swappy >/dev/null 2>&1 || { echo "o swappy deveria ter saído"; exit 1; }
     '
 
 # O que o uso diário pede e a base não traz (§22, §25); cada falta passa em
@@ -834,10 +838,10 @@ check "lançador, painel, sessão e bloqueio nos atalhos do Dux" \
         ! grep -q "^ *[^/]*spawn \"fuzzel\"" /etc/niri/config.kdl || { echo "ainda há atalho para o fuzzel"; exit 1; }
     '
 
-# Servidor e cliente do foot, e o swappy, que sozinho pede o slurp.
+# Servidor e cliente do foot, e o Satty, que sozinho não tem o que abrir.
 check "menu sem entradas que não abrem nada" \
     run sh -c '
-        for f in foot-server footclient swappy; do
+        for f in foot-server footclient satty; do
             grep -qx "NoDisplay=true" "/usr/share/applications/$f.desktop" \
                 || { echo "$f.desktop continua no menu"; exit 1; }
         done

@@ -370,7 +370,7 @@ window-rule {
     match app-id=r#"^nm-connection-editor$"#
     match app-id=r#"^wdisplays$"#
     match app-id=r#"^zenity$"#
-    match app-id=r#"^swappy$"#
+    match app-id=r#"^com\.gabm\.satty$"#
     match app-id=r#"^system-config-printer"#
     match app-id=r#"^org\.gnome\.Calculator$"#
     open-floating true
@@ -706,9 +706,12 @@ binds {
     Ctrl+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
 
-    // Arkmos: captura com anotação. O Dux congela a tela e recorta; o swappy
-    // deixa desenhar e escrever por cima, e então copia ou salva.
-    Shift+Print hotkey-overlay-title="Capturar e anotar" { spawn-sh "mkdir -p \"$DMS_SCREENSHOT_DIR\" && dms screenshot --stdout | swappy -f -"; }
+    // Arkmos: captura com anotação, nos atalhos do macOS (o Print pede Fn no
+    // Galaxy Book). O Dux congela a tela e recorta; o Satty anota, com
+    // marcadores numerados, e copia (Enter) ou salva. A captura vai a um
+    // arquivo antes: com Esc na seleção ele sai vazio e o Satty nem abre.
+    Mod+Shift+3 hotkey-overlay-title="Anotar a tela inteira" { spawn-sh "mkdir -p \"$DMS_SCREENSHOT_DIR\"; f=$(mktemp --suffix=.png); dms screenshot full --stdout > \"$f\" && [ -s \"$f\" ] && satty --filename \"$f\" --fullscreen --output-filename \"$DMS_SCREENSHOT_DIR/Captura de tela de %Y-%m-%d %H-%M-%S.png\" --copy-command wl-copy --early-exit --actions-on-enter save-to-clipboard; rm -f \"$f\""; }
+    Mod+Shift+4 hotkey-overlay-title="Capturar uma região e anotar" { spawn-sh "mkdir -p \"$DMS_SCREENSHOT_DIR\"; f=$(mktemp --suffix=.png); dms screenshot --stdout > \"$f\" && [ -s \"$f\" ] && satty --filename \"$f\" --output-filename \"$DMS_SCREENSHOT_DIR/Captura de tela de %Y-%m-%d %H-%M-%S.png\" --copy-command wl-copy --early-exit --actions-on-enter save-to-clipboard; rm -f \"$f\""; }
 
     // Applications such as remote-desktop clients and software KVM switches may
     // request that niri stops processing the keyboard shortcuts defined here
