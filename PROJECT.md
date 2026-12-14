@@ -1545,7 +1545,7 @@ A barra e os painéis estão no padrão do Dux; a personalização que o Noctali
 - o **relógio** em 24 horas e a localização automática para o clima;
 - **transparência e desfoque**, escolhidos no notebook em 2026-12-12: painéis e pop-ups a 50% (`popupTransparency`), a camada da frente a 35% (`foregroundLayerTransparency`), o dock a 25% e o desfoque ligado, com a borda (`blurEnabled`, `blurBorderEnabled`, `blurStrength` 157). O desfoque é do niri: o Dux o escreve no `~/.config/niri/dms/layout.kdl`, e o `wpblur.kdl` põe a camada do papel de parede desfocado do Dux no fundo do niri (`place-within-backdrop`). Os dois entram pelos includes do skel (seção 8.1).
 
-Os cantos inferiores da tela trocavam de coluna no Noctalia (`[hot_corners]`, seção 34). Isso ainda não foi refeito no Dux.
+Os cantos inferiores da tela trocavam de coluna no Noctalia (`[hot_corners]`, seção 34). Não foram refeitos, porque não fazem falta: clicar na lateral da tela, no pedaço da coluna vizinha que fica à mostra, foca essa coluna, e o niri rola a vista até ela. É comportamento do niri, e não do Dux — o Dux não tem ação de canto nem de borda para colunas. Os *hot corners* do niri (`gestures { hot-corners }`) só abrem a visão geral, e ficam no padrão: o canto superior esquerdo. Notado no notebook em 2026-12-14.
 
 A regra das exportações do Noctalia continua valendo para o que entrar no skel: nada de papel de parede pessoal (arte de terceiro não entra no repositório, seção 28.4), nada de estado de máquina (último papel de parede, papel por monitor) e nada que grave nome de monitor ou coordenadas em pixels.
 
@@ -1621,7 +1621,7 @@ Já definidos: o esquema (Tokyo Night), os ícones (Papirus-Dark com pastas em v
 
 Falta:
 
-- **barra e painéis do Dux**, que estão no padrão dele; a personalização do Noctalia (seção 34) não foi refeita, e os cantos que trocavam de coluna também não;
+- **barra e painéis do Dux**, que estão no padrão dele; a personalização do Noctalia (seção 34) não foi refeita; os cantos que trocavam de coluna não fazem falta, porque o clique na lateral faz o mesmo (seção 26.2);
 - **cor de destaque em Flatpak libadwaita**, que depende do portal expor a chave (seção 26.1);
 - **layout da tela de bloqueio**, que é estado de máquina, por decisão (seção 34).
 
@@ -2554,7 +2554,7 @@ Troca do shell, do Noctalia 5.0.1 para o Dux 2.1.2 (seções 8.2 e 8.3), testada
 - captura com anotação pelo `dms screenshot` com o `swappy` (seção 25);
 - digital na tela de bloqueio do Dux ligada no skel, e no login como opção do Dux, desligada (seção 10.1).
 
-O que ficou para trás: a barra e o dock personalizados do Noctalia, os cantos que trocavam de coluna e o sync automático da aparência para o login (seção 26). Conta que já existia não recebe o skel do Dux, e abre no tema padrão dele até copiar `~/.config/dms/settings.json` e `~/.local/state/dms/session.json` do `/etc/skel` (seção 31).
+O que ficou para trás: a barra e o dock personalizados do Noctalia e o sync automático da aparência para o login (seção 26). Conta que já existia não recebe o skel do Dux, e abre no tema padrão dele até copiar `~/.config/dms/settings.json` e `~/.local/state/dms/session.json` do `/etc/skel` (seção 31).
 
 Fecha com o teste na sala de aula: projetor pelo `Fn+F7` e a rede com o MAC cadastrado.
 ---
@@ -2824,7 +2824,7 @@ travamento antes do assistente no primeiro boot em VM — visto uma vez em
 5. Book6, **digital**: na imagem (seção 10.1), conferido no notebook a partir da imagem local: o leitor sem o `usr-overlay`, a tela de bloqueio do Noctalia pelo dedo e pela senha, o `sudo` pelo dedo e caindo na senha, e o leitor depois de suspender. Com o Dux, a tela de bloqueio foi refeita (seção 35.2.6); a opção de digital no login também foi testada, e pede a senha do chaveiro logo depois (seção 10.1). A economia de energia do leitor (`ID_AUTOSUSPEND`, que o patch põe no hwdb do upstream) ficou de fora até ser testada. Acompanhar a [issue #899](https://gitlab.freedesktop.org/libfprint/libfprint/-/work_items/899): com o leitor no upstream, a biblioteca própria sai.
 6. Book6, **microfone interno**: resolvido pelo `alsa-ucm` 1.2.16.1 da base (seção 35.2.6). Nada a fazer.
 7. Book6, **PSR no kernel 7.3.8** (seção 35.2.6): a cada kernel novo, testar sem o `xe.enable_psr=0` (no GRUB, `e`, e apagar o argumento só naquele boot). Sem riscos, o argumento sai da máquina.
-8. **Dux no notebook**: validado na imagem local (seção 35.2.6). Falta o que a seção 35.3 lista, e refazer, se fizer falta, a barra e os cantos que trocavam de coluna (seção 26.2).
+8. **Dux no notebook**: validado na imagem local (seção 35.2.6). Falta o que a seção 35.3 lista, e refazer, se fizer falta, a barra (seção 26.2). Os cantos que trocavam de coluna não fazem falta: o clique na lateral da tela faz o mesmo.
 
 ## Longo prazo
 
