@@ -14,6 +14,8 @@
 #   lazygit      <tag>/checksums.txt
 #   lazydocker   <tag>/checksums.txt
 #   mise         <tag>/SHASUMS256.txt
+#   satty        sem arquivo de checksums; o GitHub mostra o sha256 de cada
+#                asset na API da release (campo 'digest')
 
 set -euo pipefail
 
@@ -28,6 +30,9 @@ LAZYDOCKER_SHA256="0d9dbfc26068b218e7ed84b104748cadc6e3cf733c0afd35465306fb39b95
 
 MISE_VERSION="2026.9.10"
 MISE_SHA256="cf6c0d4713932cf47da67f4f753348bc1ccf9a22d4d1e3c76d3c23a6187a853c"
+
+SATTY_VERSION="0.23.0"
+SATTY_SHA256="96bb0951186a86544d6815db88d89895a0f90927431b0a54dbc3d2da2785c1c2"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -93,6 +98,21 @@ fetch "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MI
     "$WORK/mise.tar.gz" "$MISE_SHA256"
 tar -xzf "$WORK/mise.tar.gz" -C /usr/bin --strip-components=2 mise/bin/mise
 
+# Satty — editor de capturas de tela (§25): seta, texto, borrar, recorte e
+# marcadores numerados. Recebe a imagem do 'dms screenshot'. Fora do Fedora e
+# do Flathub. Usa o GTK 4 e o libadwaita da imagem. O .desktop vem com
+# NoDisplay=true e 'Exec=satty -f %f': fora do menu, mas no "Abrir com".
+echo "==> satty ${SATTY_VERSION}"
+fetch "https://github.com/gabm/Satty/releases/download/v${SATTY_VERSION}/satty-x86_64-unknown-linux-gnu.tar.gz" \
+    "$WORK/satty.tar.gz" "$SATTY_SHA256"
+mkdir -p "$WORK/satty"
+tar -xzf "$WORK/satty.tar.gz" -C "$WORK/satty"
+install -Dm0755 "$WORK/satty/satty" /usr/bin/satty
+install -Dm0644 "$WORK/satty/satty.desktop" /usr/share/applications/satty.desktop
+install -Dm0644 "$WORK/satty/assets/satty.svg" /usr/share/icons/hicolor/scalable/apps/satty.svg
+install -Dm0644 "$WORK/satty/man/satty.1" /usr/share/man/man1/satty.1
+install -Dm0644 "$WORK/satty/LICENSE" /usr/share/licenses/satty/LICENSE
+
 chmod 0755 /usr/bin/starship /usr/bin/lazygit /usr/bin/lazydocker /usr/bin/mise
 
 # Executar cada um fecha o que o checksum não cobre: um tarball da arquitetura
@@ -102,3 +122,4 @@ echo "==> verificando"
 /usr/bin/lazygit --version | head -1
 /usr/bin/lazydocker --version | head -1
 /usr/bin/mise --version | head -1
+/usr/bin/satty --version | head -1
