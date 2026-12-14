@@ -808,6 +808,15 @@ check "capturas de tela na mesma pasta, em português" \
             || { echo "sem atalho para captura com anotação"; exit 1; }
     '
 
+# O lançador do Dux abre programas de terminal no $TERMINAL e, sem ele, no
+# xterm, que não está na imagem: btop e nvtop não abririam (§25).
+check "programas de terminal do lançador abrem no foot" \
+    run sh -c '
+        grep -qx "TERMINAL=foot" /usr/lib/environment.d/30-arkmos-dux.conf \
+            || { echo "sem TERMINAL=foot no environment.d"; exit 1; }
+        command -v foot >/dev/null || { echo "foot ausente"; exit 1; }
+    '
+
 # O que o uso diário pede e a base não traz (§22, §25); cada falta passa em
 # silêncio.
 check "componentes de uso diário presentes" \
