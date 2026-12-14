@@ -942,6 +942,52 @@ O que eles precisam do sistema, verificado na imagem: `distrobox-export --app` p
 
 O Android Studio estava previsto aqui, num container `fedora-mobile`, e saiu em 2026-09-28: vai direto no `$HOME` (seção 17.4).
 
+## Insync no `fedora-app`
+
+Reinstalado em 2026-12-14, na imagem `fedora-toolbox:45`, com o `.rpm` `fc45` do site do Insync (3.9.11). O pacote não declara várias dependências que a imagem mínima do toolbox não traz, e cada uma falha de um jeito:
+
+| Sintoma | Falta | Pacotes |
+| --- | --- | --- |
+| `%post` sai com 127: `update-mime-database: comando não encontrado` | MIME | `shared-mime-info` |
+| `ImportError: libGL.so.1` em `~/.config/Insync/out.txt` | OpenGL | `libglvnd-glx` `libglvnd-egl` `mesa-dri-drivers` |
+| `ImportError: libsmime3.so` e seguintes | Qt e QtWebEngine | `nss` `nss-util` `libthai` `libvorbis` `libwayland-server` `libxkbcommon-x11` `pulseaudio-libs` `pulseaudio-libs-glib2` `xcb-util` `xcb-util-image` `xcb-util-keysyms` `xcb-util-renderutil` `xcb-util-wm` |
+| Ícone genérico na bandeja | tema de ícones | `hicolor-icon-theme` no container, e os ícones de status copiados para a conta |
+
+A lista inteira saiu de um `ldd` em tudo de `/usr/lib/insync`, mapeado para pacotes com `dnf provides`. As `libQt5*` que o `ldd` também acusa são módulos do PySide que o Insync não carrega. O `pulseaudio-libs` é só a biblioteca cliente: o som vai para o PipeWire do host. No `distrobox.ini` do repositório privado:
+
+```ini
+[fedora-app]
+image=registry.fedoraproject.org/fedora-toolbox:45
+additional_packages="shared-mime-info hicolor-icon-theme libglvnd-glx libglvnd-egl mesa-dri-drivers nss nss-util libthai libvorbis libwayland-server libxkbcommon-x11 pulseaudio-libs pulseaudio-libs-glib2 xcb-util xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm"
+```
+
+Dois avisos do `%post` são inofensivos: `sysctl: permission denied on key "fs.inotify.max_user_watches"` (um container não muda o kernel; o limite do host, 272581, basta) e a verificação OpenPGP ignorada (instalado do arquivo, não do repositório deles).
+
+Depois do `.rpm`, fora do container:
+
+- `distrobox-enter -n fedora-app -- distrobox-export --app insync` põe o Insync no lançador.
+- Os ícones de status da bandeja (`insync-normal`, `-syncing`, `-synced`, `-paused`, `-offline`, `-alert`) vêm do tema do container, que o Dux no host não enxerga. Copiados para `~/.local/share/icons/hicolor/48x48/status/`:
+
+  ```bash
+  mkdir -p ~/.local/share/icons/hicolor/48x48/status
+  distrobox-enter -n fedora-app -- sh -c 'cd /usr/share/icons/hicolor/48x48/status && tar -cf - insync-*.png' \
+    | tar -xf - -C ~/.local/share/icons/hicolor/48x48/status/
+  ```
+
+- **Início automático: não usar a opção do Insync.** Ela grava `~/.config/autostart/insync.desktop` com `Exec=insync start` e `TryExec=insync`, um comando que só existe no container; a sessão descarta a entrada sem aviso, e o Ignition a mostra como se valesse. A entrada que funciona fica na conta, `~/.config/autostart/fedora-app-insync.desktop`:
+
+  ```ini
+  [Desktop Entry]
+  Type=Application
+  Name=Insync (on fedora-app)
+  Icon=insync
+  Exec=/usr/bin/distrobox-enter -n fedora-app -- insync start --no-daemon
+  Terminal=false
+  X-GNOME-Autostart-Delay=5
+  ```
+
+- **Entrada nova em `~/.config/autostart` só vale depois de `systemctl --user daemon-reload` ou de reiniciar.** O autostart é feito pelo `systemd-xdg-autostart-generator`, que roda quando o `systemd --user` sobe. Com linger ativo, ele não reinicia no logout, e sair e entrar da sessão não basta: foi por isso que a primeira tentativa, em 2026-12-14, pareceu não funcionar.
+
 ---
 
 # 17. Desenvolvimento
