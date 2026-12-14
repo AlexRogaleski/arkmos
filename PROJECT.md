@@ -526,7 +526,7 @@ Os portais seguem listados explicitamente no `Containerfile` mesmo vindo da base
 
 **Agente SSH: o do gcr.** O `gnome-keyring` deixou de ser agente SSH, e o papel passou para o `gcr-ssh-agent`, do pacote `gcr`. O socket é habilitado para todo usuário (`systemctl --global`) e define o `SSH_AUTH_SOCK` no `systemd --user`, de onde o niri e tudo o que ele abre herdam. A senha da chave fica no chaveiro, que o login já destrava. Sem agente nenhum, cada `git push` pedia a senha da chave, e o VS Code, que não tem onde perguntar, falhava.
 
-**Claude Desktop: o Chromium não usa o chaveiro sob `niri`.** O Chromium escolhe onde guardar segredos pelo desktop que reconhece em `XDG_CURRENT_DESKTOP` (GNOME, KDE, XFCE e afins). `niri` não está na lista, e ele cai no `basic_text`, sem chaveiro. No Electron isso deixa o `safeStorage` indisponível, e o Flatpak do Claude Desktop (`com.anthropic.ClaudeDesktop`) não grava o token de login: pedia para entrar a cada abertura, com `backend=basic_text — session will not persist` no `main.log`, enquanto o chaveiro estava de pé e destravado. O conserto é um override só desse aplicativo, em `files/usr/share/arkmos/flatpak-overrides/com.anthropic.ClaudeDesktop`, copiado para `/var/lib/flatpak/overrides/` pelo `tmpfiles.d` do mesmo jeito que o global (seção 26.1): ele define `XDG_CURRENT_DESKTOP=niri:GNOME` dentro do sandbox. Os portais rodam no host e continuam vendo `niri`. A flag `--password-store=gnome-libsecret` faz o mesmo (conferida na máquina em 2026-12-07), mas só entra pela linha de comando, o que obrigaria a manter uma cópia do `.desktop`. Não é global de propósito: a variável muda o que cada aplicativo acha do desktop, então entra só onde o sintoma apareceu. O Claude não está na lista de preinstall; sem ele instalado o override não faz nada.
+**Claude Desktop: o Chromium não usa o chaveiro sob `niri`.** O Chromium escolhe onde guardar segredos pelo desktop que reconhece em `XDG_CURRENT_DESKTOP` (GNOME, KDE, XFCE e afins). `niri` não está na lista, e ele cai no `basic_text`, sem chaveiro: o Claude Desktop avisa que o login e os segredos das extensões não ficam criptografados. O Claude Desktop não é da imagem: desde 2026-12-14 ele é o `.deb` oficial da Anthropic, do repositório apt deles, num Distrobox `ubuntu-claude` da conta (seção 16), e o conserto também fica na conta, com `--password-store=gnome-libsecret` no `Exec` da entrada exportada. Até então era o Flatpak `com.anthropic.ClaudeDesktop`, de um repositório da comunidade, e a imagem trazia um override só para ele com `XDG_CURRENT_DESKTOP=niri:GNOME`; saiu junto com o Flatpak.
 
 ## 10.1 Leitor de digital
 
@@ -936,6 +936,7 @@ Os ambientes em uso hoje servem de referência do que a imagem precisa suportar:
 | --- | --- |
 | `fedora-app` | Insync |
 | `ubuntu-db` | MySQL Workbench |
+| `ubuntu-claude` | Claude Desktop, o `.deb` oficial da Anthropic (Ubuntu e Debian apenas) |
 
 O que eles precisam do sistema, verificado na imagem: `distrobox-export --app` põe o aplicativo do container no lançador do Dux — com o caminho do `.desktop` quando o nome do container coincide com o do aplicativo, senão o export pega a entrada errada (visto com o Insync em 2026-09-25, e o motivo do nome `fedora-app`).
 
