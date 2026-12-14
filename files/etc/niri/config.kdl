@@ -435,7 +435,11 @@ binds {
 
     // Mod-Shift-/, which is usually the same as Mod-?,
     // shows a list of important hotkeys.
-    Mod+Shift+Slash hotkey-overlay-title="Mostrar os atalhos importantes" { show-hotkey-overlay; }
+    Mod+Shift+Slash hotkey-overlay-title=null { show-hotkey-overlay; }
+    // Arkmos: no ABNT2 do Galaxy Book não há tecla de barra (a "/" é AltGr+Q),
+    // e o Mod+Shift+Slash fica inalcançável. "A" de atalhos; o overlay mostra
+    // só este, e o da barra fica para teclados que a têm.
+    Mod+Shift+A hotkey-overlay-title="Mostrar os atalhos importantes" { show-hotkey-overlay; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Abrir um terminal: foot" { spawn "foot"; }
