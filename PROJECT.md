@@ -1338,7 +1338,7 @@ Algumas entradas aparecem no menu sem servir para nada, e recebem `NoDisplay=tru
 
 As entradas do Dux Files e do Dux Calendar ganham nome em português (Arquivos, Agenda). A configuração do shell aparece como `dev.duxlabs.shell`, e abre flutuando (seção 8.1).
 
-O **nvtop**, monitor de GPU que vem da base, é um programa de terminal. Sem uma GPU que ele reconheça, como na VM, ele mostra "No GPU to monitor." e fecha na hora, levando a janela do terminal junto, e parece que nada aconteceu. No notebook, com Intel e NVIDIA, funciona. Os programas de terminal abrem pelo lançador no foot.
+O **nvtop**, monitor de GPU que vem da base, é um programa de terminal. Sem uma GPU que ele reconheça, como na VM, ele mostra "No GPU to monitor." e fecha na hora, levando a janela do terminal junto, e parece que nada aconteceu. No notebook, com Intel e NVIDIA, funciona. Os programas de terminal abrem pelo lançador no foot, pelo `TERMINAL=foot` do `30-arkmos-dux.conf`: o lançador do Dux usa o terminal escolhido na central, depois o `$TERMINAL` e, sem nenhum dos dois, o `xterm`, que não está na imagem. Até 2026-12-14 a variável não existia, e abrir o nvtop ou o btop pelo lançador não fazia nada, sem erro — no Noctalia funcionava, e a troca para o Dux não foi notada.
 
 ### Captura de tela
 
