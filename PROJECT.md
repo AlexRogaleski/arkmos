@@ -470,7 +470,6 @@ Sem isso, o foot desenha a própria barra de título usando a cor de foreground 
 
 A paleta é a `tokyonight-night`, um tema que o próprio pacote foot entrega, incluída pelo `foot.ini` — o Tokyo Night escolhido como identidade (seção 26.1). As cores do Zsh e do prompt são as cores nomeadas do terminal, então seguem o mesmo esquema sem configuração própria. Um `~/.config/foot/foot.ini` da conta substitui este arquivo por inteiro, porque o foot não mescla os dois: o do `/etc/skel` só tem um `include` dele (seção 26.1).
 
-
 ## 9.1 Neovim para uso geral
 
 O Neovim da imagem vem configurado para editar de tudo sem montar nada: números de linha, mouse, a área de transferência do sistema, desfazer que sobrevive a fechar o arquivo, busca sem diferenciar maiúsculas, `:q` que pergunta se salva em vez de dar erro, o tema Tokyo Night do terminal, e o `mini.nvim` para o resto — explorador de arquivos, busca de arquivo e de texto, barra de status, autocompletar, pares de parênteses, e um painel que mostra as teclas possíveis depois de `Espaço`, `g`, `z` ou `Ctrl+W`. Os atalhos ficam na tecla `Espaço`: `e` explora, `f` busca arquivo, `/` busca texto, `r` abre os recentes, `w` salva; `Ctrl+S` salva em qualquer modo.
@@ -1090,7 +1089,6 @@ PostgreSQL
 Redis
 ```
 
-
 ## 17.4 Android e Flutter: no `$HOME`, sem container
 
 Decidido em 2026-09-28, no lugar do container `fedora-mobile` que a seção 16 previa. Tudo fica na conta, sem root e sem nada na imagem:
@@ -1266,11 +1264,10 @@ Onde fica cada aplicativo em uso:
 | Chrome, Spotify, Discord, OnlyOffice, Inkscape, Switcheroo, AnyDesk | Flatpak |
 | Conexões de rede (nm-connection-editor), nmtui, wdisplays, modo dos monitores | imagem: integração com o sistema (seções 22 e 8.4) |
 
-**Sem cliente de e-mail na lista, desde 2026-10-07.** O e-mail em uso passou a ser o Hylki, que vem de um repositório próprio do desenvolvedor, e não do Flathub. Pré-instalá-lo faria a imagem trazer esse repositório e a chave de assinatura dele — toda instalação confiando num terceiro —, e foi decidido não fazer: a imagem continua confiando só no Flathub, e o Hylki fica na conta. O Thunderbird saiu junto; quem o quiser instala o `org.mozilla.thunderbird`.
+**Galaxy Buds Client fora da lista, desde 2026-12-14.** Entrou porque o usuário usava os fones da Samsung, e saiu quando deixou de usá-los. A imagem não desinstala Flatpaks já instalados: em quem o tinha, ele fica até um `flatpak uninstall me.timschneeberger.GalaxyBudsClient`.
 
-**Histórico: o Thunderbird em fim de vida.** Enquanto esteve na lista, ela declarava o `org.mozilla.Thunderbird`, com T maiúsculo, que o Flathub pôs em fim de vida apontando para o `org.mozilla.thunderbird_esr` — e o flatpak segue esse redirecionamento sozinho, sem aviso além de uma linha no journal ("está em fim de vida, em favor de ..."). Toda instalação recebia o ESR sem que ninguém o tivesse escolhido, e o dock padrão, que fixava o id antigo, mostrava um ícone morto. Hoje há dois ids atuais, ambos da MZLA e verificados: `org.mozilla.thunderbird`, mensal, e `org.mozilla.thunderbird_esr`, uma versão grande por ano. Escolhido o mensal em 2026-09-28. Cada id guarda os dados em `~/.var/app/<id>`, então trocar de um para o outro é copiar o `.thunderbird` e marcar o perfil como padrão no `profiles.ini` (sem a seção `[Install...]`, que prende o perfil à instalação antiga); a versão nova o assume e atualiza, e o caminho não tem volta, porque o ESR não abre um perfil de versão mais nova. Um id em fim de vida não é detectável sem rede, então o `just check` não o pega; quem confere é o `just check-flatpaks`, que consulta o Flathub para cada id da lista.
 | Editor de Texto do GNOME, Papers (PDF), Loupe (imagens), Showtime (vídeo), Calculadora | Flatpak |
-| Fedora Media Writer, LocalSend, Galaxy Buds Client, Mecalin | Flatpak |
+| Fedora Media Writer, LocalSend, Mecalin | Flatpak |
 | Monitor de sistema: btop, no lugar do htop da base | imagem |
 | Flatseal, Ignition (aplicativos no login), Bazaar (loja), Embellish (Nerd Fonts), DistroShelf (Distrobox) | Flatpak |
 | Insync, MySQL Workbench | Distrobox, declarado num repositório privado (seção 16) |
@@ -1693,7 +1690,6 @@ O outro aviso obsoleto, esse **corrigido**, era o `Calling import-environment wi
 A lista pede só as variáveis que existem, com `${VAR+VAR}`: a primeira versão listava todas, e o `systemctl` passou a imprimir `Environment variable $DISPLAY not set, ignoring.` uma vez por ausente — no login, `DISPLAY` e `WAYLAND_DISPLAY` ainda não existem, e um aviso virou vários.
 
 É **remendo temporário**, e o problema é conhecido no upstream: a issue [niri-wm/niri#3572](https://github.com/niri-wm/niri/issues/3572) acompanha o aviso, a [#4624](https://github.com/niri-wm/niri/issues/4624) descreve exatamente este sintoma num setup greetd + noctalia-greeter (fechada como duplicata) e a [#3776](https://github.com/niri-wm/niri/pull/3776) é a correção em andamento — ela registra que o import sem lista sobrescreve o que o gerenciador já tem do `environment.d`, e é por isso que `LANG` e `XDG_DATA_DIRS` ficam fora da nossa lista. O `sed` confere a linha original antes de alterá-la: quando o pacote vier corrigido, o build falha de propósito e o remendo sai.
-
 
 ## 27.5 Nome no menu de boot
 
@@ -2522,7 +2518,6 @@ Noctalia configurado e o ferramental alinhado ao Universal Blue:
 
 **O layout da tela de bloqueio ficou fora da imagem, por decisão.** O identificador de cada widget carrega o nome do monitor (`lockscreen-login-box@eDP-1`), e a posição é em pixels: declarar isso na imagem produziria configuração morta em qualquer máquina com outro monitor. É estado de máquina, posicionado uma vez em cada instalação.
 
-
 ## 0.11.0 — em andamento
 
 Instalação em hardware real, e o que o uso diário mostrou depois dela:
@@ -2536,7 +2531,7 @@ Instalação em hardware real, e o que o uso diário mostrou depois dela:
 - monitores: escolha de modo como o `Win+P` — duplicar, estender, só um — com `wl-mirror`, e o `wdisplays` (seção 8.4, issue #3);
 - rede: o editor de conexões no menu, para o MAC por rede, e o `nmtui` (seção 22, issue #4);
 - assistentes pequenos flutuando no centro (seção 8.1);
-- aplicativos: Editor de Texto do GNOME, Ignition, papéis de parede do Fedora, Warehouse e Thunderbird fora (o e-mail é o Hylki, de repositório próprio, na conta); sites como aplicativos sem barras, com `ujust arkmos-webapp`; `just check-flatpaks` (seção 25);
+- aplicativos: Editor de Texto do GNOME, Ignition, papéis de parede do Fedora, Warehouse e Thunderbird fora; sites como aplicativos sem barras, com `ujust arkmos-webapp`; `just check-flatpaks` (seção 25);
 - publicação semanal no sábado e tentativas repetidas no push para o GHCR; comentários do código enxutos, com o raciocínio no PROJECT.md (seções 28.2 e 29).
 - base no Fedora 45: o kmscon fora da imagem e o getty de volta nos consoles de texto (seção 12.3); o PAM do greetd, agora em `/usr/lib/pam.d`, conferido onde estiver (seção 10).
 

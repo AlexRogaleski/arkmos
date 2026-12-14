@@ -90,10 +90,6 @@ Branch=stable
 [Flatpak Preinstall com.ranfdev.DistroShelf]
 Branch=stable
 
-# Fones Galaxy Buds
-[Flatpak Preinstall me.timschneeberger.GalaxyBudsClient]
-Branch=stable
-
 # Treino de digitação
 [Flatpak Preinstall io.github.nacho.mecalin]
 Branch=stable
