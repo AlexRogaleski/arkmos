@@ -1220,11 +1220,13 @@ Onde fica cada aplicativo em uso:
 | Chrome, Spotify, Discord, OnlyOffice, Inkscape, Switcheroo, AnyDesk | Flatpak |
 | Conexões de rede (nm-connection-editor), nmtui, wdisplays, modo dos monitores | imagem: integração com o sistema (seções 22 e 8.4) |
 
+**Galaxy Buds Client fora da lista, desde 2026-12-14.** Entrou porque o usuário usava os fones da Samsung, e saiu quando deixou de usá-los. A imagem não desinstala Flatpaks já instalados: em quem o tinha, ele fica até um `flatpak uninstall me.timschneeberger.GalaxyBudsClient`.
+
 **Sem cliente de e-mail na lista, desde 2026-10-07.** O e-mail em uso passou a ser o Hylki, que vem de um repositório próprio do desenvolvedor, e não do Flathub. Pré-instalá-lo faria a imagem trazer esse repositório e a chave de assinatura dele — toda instalação confiando num terceiro —, e foi decidido não fazer: a imagem continua confiando só no Flathub, e o Hylki fica na conta. O Thunderbird saiu junto; quem o quiser instala o `org.mozilla.thunderbird`.
 
 **Histórico: o Thunderbird em fim de vida.** Enquanto esteve na lista, ela declarava o `org.mozilla.Thunderbird`, com T maiúsculo, que o Flathub pôs em fim de vida apontando para o `org.mozilla.thunderbird_esr` — e o flatpak segue esse redirecionamento sozinho, sem aviso além de uma linha no journal ("está em fim de vida, em favor de ..."). Toda instalação recebia o ESR sem que ninguém o tivesse escolhido, e o dock padrão, que fixava o id antigo, mostrava um ícone morto. Hoje há dois ids atuais, ambos da MZLA e verificados: `org.mozilla.thunderbird`, mensal, e `org.mozilla.thunderbird_esr`, uma versão grande por ano. Escolhido o mensal em 2026-09-28. Cada id guarda os dados em `~/.var/app/<id>`, então trocar de um para o outro é copiar o `.thunderbird` e marcar o perfil como padrão no `profiles.ini` (sem a seção `[Install...]`, que prende o perfil à instalação antiga); a versão nova o assume e atualiza, e o caminho não tem volta, porque o ESR não abre um perfil de versão mais nova. Um id em fim de vida não é detectável sem rede, então o `just check` não o pega; quem confere é o `just check-flatpaks`, que consulta o Flathub para cada id da lista.
 | Editor de Texto do GNOME, Papers (PDF), Loupe (imagens), Showtime (vídeo), Calculadora | Flatpak |
-| Fedora Media Writer, LocalSend, Galaxy Buds Client, Mecalin | Flatpak |
+| Fedora Media Writer, LocalSend, Mecalin | Flatpak |
 | Monitor de sistema: btop, no lugar do htop da base | imagem |
 | Flatseal, Ignition (aplicativos no login), Bazaar (loja), Embellish (Nerd Fonts), DistroShelf (Distrobox) | Flatpak |
 | Insync, MySQL Workbench | Distrobox, declarado num repositório privado (seção 16) |
