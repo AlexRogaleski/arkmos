@@ -90,8 +90,12 @@ Branch=stable
 [Flatpak Preinstall com.ranfdev.DistroShelf]
 Branch=stable
 
+# AppImages: integra ao menu, atualiza e remove
+[Flatpak Preinstall it.mijorus.gearlever]
+Branch=stable
+
 # Treino de digitação
-[Flatpak Preinstall io.github.nacho.mecalin]
+[Flatpak Preinstall io.github.nacho.teclas]
 Branch=stable
 
 # Tema GTK3 para os Flatpaks. O sandbox não vê o /usr/share/themes do host:
