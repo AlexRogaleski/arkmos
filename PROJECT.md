@@ -1586,6 +1586,13 @@ As pastas trocam o azul padrão pelo violeta, o tom de destaque do Arkmos. A Pap
 
 A escolha saiu de uma comparação lado a lado com Adwaita, Yaru, Breeze, Numix, Pop e Colloid. O Colloid, que tem uma variante Dracula própria, ficou de fora por não estar nos repositórios do Fedora.
 
+**Outros temas para escolher na central do Dux** (desde 2026-12-15). O padrão continua a Papirus-Dark violeta, e a imagem traz alternativas para trocar quando quiser, sem rebuild:
+
+- **Papirus-Dark-`<cor>`**, nas cores blue, grey, bluegrey, teal, magenta, pink e indigo — as que conversam com o Tokyo Night e o Dracula, mais os cinzas. A Papirus só tem um `folder.svg`, então uma segunda cor não cabe dentro dela: o `build_files/papirus-variants.sh` cria, para cada cor, um tema mínimo que herda a Papirus-Dark e só traz os diretórios `places`, com os nomes padrão apontando, por symlink, para a cor dele no Papirus. São só links; não pesam;
+- **Yaru**, os ícones do Ubuntu, do pacote `yaru-icon-theme` do Fedora (~58 MB), com as dez cores em clara e escura. Para o Arkmos, as que combinam são `Yaru-purple-dark`, `Yaru-magenta-dark` e `Yaru-blue-dark`. Ele herda o Humanity, que não está no Fedora: os poucos ícones que faltam caem no genérico.
+
+Testados lado a lado no notebook, na mesma data, e deixados de fora: o Tela, e o MoreWaita com as pastas coloridas do Adwaita-colors, que vêm só do GitHub e somariam ~80 MB. O Colloid, que agradou pelas pastas, tem ícones de aplicativo quadrados, no estilo do Mint.
+
 ### Cursor: Bibata Modern Ice
 
 Escolhido em 2026-09-24, no lugar do Adwaita. A variante Ice é a branca, de pontas arredondadas: é a que mais aparece contra o fundo escuro do Tokyo Night.
