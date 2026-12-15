@@ -124,6 +124,7 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         google-crosextra-caladea-fonts \
         papirus-icon-theme \
         papirus-icon-theme-dark \
+        yaru-icon-theme \
         adw-gtk3-theme \
         neovim \
         eza \
@@ -152,6 +153,12 @@ RUN /tmp/build_files/install-upstream-bins.sh \
 # se a troca não pegar.
 COPY build_files/papirus-folders.sh /tmp/papirus-folders.sh
 RUN bash /tmp/papirus-folders.sh violet && rm -f /tmp/papirus-folders.sh
+
+# Outras cores de pasta como temas Papirus-Dark-<cor>, para escolher na
+# central do Dux (§26.1). Depois do papirus-folders.sh, que ele usa de base.
+COPY build_files/papirus-variants.sh /tmp/papirus-variants.sh
+RUN bash /tmp/papirus-variants.sh blue grey bluegrey teal magenta pink indigo \
+    && rm -f /tmp/papirus-variants.sh
 
 # Login: greetd + greetd-selinux (a política; sem ela o SELinux barra). Antes
 # do Dux, para o pacote do greeter já achar o PAM dele.

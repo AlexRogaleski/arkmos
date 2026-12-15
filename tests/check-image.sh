@@ -343,6 +343,24 @@ check "ícones Papirus-Dark, com as pastas em violeta" \
                test "$(readlink /usr/share/icons/Papirus/64x64/places/folder.svg)" = folder-violet.svg &&
                test "$(readlink /usr/share/icons/Papirus/48x48/places/user-home.svg)" = user-violet-home.svg'
 
+# As outras cores de pasta e o Yaru, para trocar pela central do Dux.
+check "ícones alternativos: Papirus-Dark-<cor> e Yaru" \
+    run sh -c '
+        for c in blue grey bluegrey teal magenta pink indigo; do
+            t=/usr/share/icons/Papirus-Dark-$c
+            grep -qx "Inherits=Papirus-Dark,breeze-dark,hicolor" $t/index.theme \
+                || { echo "Papirus-Dark-$c sem index.theme"; exit 1; }
+            case "$(readlink -f $t/48x48/places/folder.svg)" in
+                */Papirus/48x48/places/folder-$c.svg) ;;
+                *) echo "Papirus-Dark-$c: folder.svg não aponta para $c"; exit 1 ;;
+            esac
+            test -e $t/48x48@2x/places/user-home.svg || { echo "Papirus-Dark-$c sem @2x"; exit 1; }
+        done
+        for y in Yaru-purple-dark Yaru-blue-dark Yaru-magenta-dark; do
+            test -f /usr/share/icons/$y/index.theme || { echo "$y ausente"; exit 1; }
+        done
+    '
+
 # Cada lugar alcança uma classe de programa. Nome inexistente não dá erro: o
 # programa cai no cursor padrão, e o sistema fica com dois cursores.
 check "cursor Bibata-Modern-Ice instalado e declarado nos cinco lugares" \
