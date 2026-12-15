@@ -66,11 +66,9 @@ install -d "$THEME" "$BACKGROUNDS"
 
 # --- Plymouth ----------------------------------------------------------------
 
-# -strip remove os chunks de data que o ImageMagick grava: sem isso, cada build
-# gera um arquivo diferente com o mesmo conteúdo.
-magick -background none -fill "$TEXTO" -font "$FONTE" \
-    -pointsize 64 -kerning 14 label:arkmos \
-    -trim +repage -strip "$THEME/watermark.png"
+# O nome "arkmos" não é imagem: é o Title de cada modo no arkmos.plymouth, que
+# o Plymouth escreve com a JetBrains Mono na escala da tela. Um PNG em escala 1
+# saía ampliado e borrado numa tela HiDPI (§27.2).
 
 # A animação e os elementos do diálogo de senha vêm do tema spinner do próprio
 # Plymouth. As formas são dele; a cor passa a ser a do Arkmos.
@@ -105,7 +103,8 @@ magick -size 3840x2160 gradient:"$FUNDO_ALTO-$FUNDO" \
 # posiciona, em 1920x1080.
 if [ -n "$ROOT" ]; then
     magick -size 1920x1080 "xc:$FUNDO" \
-        "$THEME/watermark.png" -gravity north -geometry +0+$((1080 * 42 / 100 - 20)) -composite \
+        \( -background none -fill white -font "$FONTE" -pointsize 64 label:arkmos -trim \) \
+        -gravity north -geometry +0+$((1080 * 42 / 100 - 20)) -composite \
         "$THEME/throbber-0004.png" -gravity north -geometry +0+$((1080 * 60 / 100)) -composite \
         "$ROOT/preview-plymouth.png"
 fi

@@ -528,7 +528,9 @@ check "tema do Plymouth completo" \
         d=/usr/share/plymouth/themes/arkmos
         grep -qx "ImageDir=$d" "$d/arkmos.plymouth" \
             || { echo "ImageDir não aponta para $d"; exit 1; }
-        for f in watermark.png throbber-0001.png animation-0001.png entry.png bullet.png lock.png; do
+        grep -A2 -x "\[boot-up\]" "$d/arkmos.plymouth" | grep -qx "Title=arkmos" \
+            || { echo "o nome não é o título do boot"; exit 1; }
+        for f in throbber-0001.png animation-0001.png entry.png bullet.png lock.png; do
             test -s "$d/$f" || { echo "falta $d/$f"; exit 1; }
         done
     '
@@ -540,8 +542,10 @@ check "initramfs regerado com o tema, o ostree e o ABNT2" \
     run sh -c '
         img=$(ls /usr/lib/modules/*/initramfs.img)
         lista=$(lsinitrd "$img" 2>/dev/null)
-        printf "%s\n" "$lista" | grep -q "usr/share/plymouth/themes/arkmos/watermark.png$" \
+        printf "%s\n" "$lista" | grep -q "usr/share/plymouth/themes/arkmos/arkmos.plymouth$" \
             || { echo "tema do Arkmos fora do initramfs"; exit 1; }
+        printf "%s\n" "$lista" | grep -qi "JetBrainsMono.*Light" \
+            || { echo "a fonte do título não está no initramfs"; exit 1; }
         printf "%s\n" "$lista" | grep -q " var/roothome$" \
             || { echo "o /root do initramfs ficou sem destino (var/roothome)"; exit 1; }
         lsinitrd -f etc/plymouth/plymouthd.conf "$img" 2>/dev/null | grep -qx "Theme=arkmos" \

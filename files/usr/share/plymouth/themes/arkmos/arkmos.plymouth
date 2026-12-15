@@ -1,3 +1,5 @@
+# O nome "arkmos" é o título de cada modo, escrito pelo Plymouth com a fonte
+# na escala da tela: fica nítido em HiDPI, onde um PNG seria ampliado (§27.2).
 [Plymouth Theme]
 Name=Arkmos
 Description=Splash de boot do Arkmos.
@@ -5,16 +7,14 @@ ModuleName=two-step
 
 [two-step]
 Font=JetBrains Mono 12
-TitleFont=JetBrains Mono Light 26
+TitleFont=JetBrains Mono Light 48
 ImageDir=/usr/share/plymouth/themes/arkmos
 DialogHorizontalAlignment=.5
 DialogVerticalAlignment=.6
 TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.75
+TitleVerticalAlignment=.42
 HorizontalAlignment=.5
 VerticalAlignment=.6
-WatermarkHorizontalAlignment=.5
-WatermarkVerticalAlignment=.42
 Transition=none
 TransitionDuration=0.0
 BackgroundStartColor=0x1f1d33
@@ -25,37 +25,40 @@ MessageBelowAnimation=true
 
 [boot-up]
 UseEndAnimation=false
+Title=arkmos
 
 [shutdown]
 UseEndAnimation=false
+Title=arkmos
 
 [reboot]
 UseEndAnimation=false
+Title=arkmos
 
 [updates]
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=Instalando atualizações
-SubTitle=Não desligue o computador
+Title=arkmos
+SubTitle=Instalando atualizações — não desligue o computador
 
 [system-upgrade]
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=Atualizando o sistema
-SubTitle=Não desligue o computador
+Title=arkmos
+SubTitle=Atualizando o sistema — não desligue o computador
 
 [firmware-upgrade]
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=Atualizando o firmware
-SubTitle=Não desligue o computador
+Title=arkmos
+SubTitle=Atualizando o firmware — não desligue o computador
 
 [system-reset]
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=Restaurando o sistema
-SubTitle=Não desligue o computador
+Title=arkmos
+SubTitle=Restaurando o sistema — não desligue o computador
