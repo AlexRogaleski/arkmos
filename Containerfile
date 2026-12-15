@@ -377,6 +377,20 @@ RUN bash /tmp/render-artwork.sh && rm -f /tmp/render-artwork.sh
 # não o único diretório em /usr/lib/modules: a base já veio com um diretório
 # de módulos a mais, sem vmlinuz (§27.2). O /var/roothome existe só durante o
 # dracut, que sem ele não instala o /root no initramfs.
+#
+# O FONTCONFIG_FILE vale só para o dracut. No initramfs o Plymouth escreve com
+# o label-freetype, que ignora a família do Font/TitleFont: vê só "Mono" e o
+# tamanho, e usa o arquivo que o plymouth-populate-initrd achou para
+# "fc-match monospace" — a Noto Sans Mono do sistema. A regra aponta esse
+# monospace para a JetBrains Mono Light sem mudar o padrão do sistema (§27.2).
+RUN printf '%s\n' '<?xml version="1.0"?>' '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">' \
+        '<fontconfig><include>/etc/fonts/fonts.conf</include>' \
+        '<match target="pattern"><test name="family"><string>monospace</string></test>' \
+        '<edit name="family" mode="prepend" binding="strong"><string>JetBrains Mono</string></edit>' \
+        '<edit name="weight" mode="assign" binding="strong"><const>light</const></edit></match>' \
+        '</fontconfig>' > /tmp/fonts-plymouth.conf \
+    && f="$(FONTCONFIG_FILE=/tmp/fonts-plymouth.conf fc-match -f '%{file}' monospace)" \
+    && case "$f" in */JetBrainsMono-Light.*) ;; *) echo "monospace do Plymouth é $f"; exit 1 ;; esac
 RUN kver="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core)"; \
     [ "$(printf '%s\n' "$kver" | wc -l)" -eq 1 ] && [ -e "/usr/lib/modules/$kver/vmlinuz" ] \
         || { echo "esperado um único kernel-core com vmlinuz: $kver"; exit 1; }; \
@@ -384,9 +398,10 @@ RUN kver="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core)"; \
         [ "${d##*/}" = "$kver" ] || echo "aviso: /usr/lib/modules/${d##*/} não é do kernel instalado"; \
     done; \
     criado=; [ -d /var/roothome ] || { mkdir -m 0700 /var/roothome; criado=1; }; \
-    DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "$kver" --reproducible \
+    DRACUT_NO_XATTR=1 FONTCONFIG_FILE=/tmp/fonts-plymouth.conf dracut --no-hostonly --kver "$kver" --reproducible \
         --add ostree -f "/usr/lib/modules/$kver/initramfs.img" || exit 1; \
-    [ -z "$criado" ] || rmdir /var/roothome
+    [ -z "$criado" ] || rmdir /var/roothome; \
+    rm -f /tmp/fonts-plymouth.conf
 
 # /var só é populado na primeira instalação: cache e log do build ficariam
 # congelados. Caminhos um a um porque /run/secrets e /run/systemd estão
