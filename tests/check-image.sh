@@ -1160,6 +1160,22 @@ SCRIPT
 }
 check "zsh lê a config da imagem e depois o ~/.zshrc" zsh_zshrc_da_conta
 
+# Compilador do sistema (§17.2): o Rust do mise usa o cc para ligar até um
+# hello world, e o Flutter para desktop Linux pede clang, cmake, ninja e GTK.
+check "compiladores C/C++ e dependências do Flutter para Linux" \
+    run sh -c '
+        cd "$(mktemp -d)"
+        printf "int main(void){return 0;}\n" > a.c
+        printf "#include <string>\nint main(){std::string s; return (int)s.size();}\n" > a.cpp
+        cc a.c -o a && ./a || { echo "cc não gera executável"; exit 1; }
+        c++ a.cpp -o b && ./b || { echo "c++ não gera executável"; exit 1; }
+        clang++ a.cpp -o c && ./c || { echo "clang++ não gera executável"; exit 1; }
+        for t in make cmake ninja pkg-config; do
+            command -v $t >/dev/null || { echo "falta $t"; exit 1; }
+        done
+        pkg-config --exists gtk+-3.0 liblzma || { echo "falta gtk3-devel ou xz-devel"; exit 1; }
+    '
+
 # Prova que o starship achou o arquivo e que o TOML é válido: inválido, ele cai
 # no default em silêncio. ('starship config' abre o $EDITOR e pendura.)
 check "starship.toml da imagem é lido e parseado" \
