@@ -102,6 +102,15 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         zsh-syntax-highlighting \
         python3-pip \
         python3-devel \
+        gcc \
+        gcc-c++ \
+        glibc-devel \
+        make \
+        cmake \
+        clang \
+        ninja-build \
+        gtk3-devel \
+        xz-devel \
         glibc-langpack-pt \
         fuse-libs \
         openssh-clients \

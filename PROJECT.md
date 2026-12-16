@@ -1025,6 +1025,8 @@ delas na imagem amarraria a versão ao ciclo de build: trocar a versão do Go
 passaria a custar rebuild e reboot. Com o mise, custa um comando, e a versão
 fica declarada por projeto, no `.mise.toml` versionado junto do código.
 
+**O compilador de C é do sistema** (desde 2026-12-15): `gcc`, `gcc-c++`, `glibc-devel`, `make` e `cmake`, mais `clang`, `ninja-build`, `gtk3-devel` e `xz-devel` para o Flutter desktop Linux (seção 17.4). Sem eles, o Rust do mise instala e não compila nem um hello world — o `rustc` liga o executável com o `cc` do sistema —, e crates com código C, wheels do Python sem binário pronto e módulos do `node-gyp` falham do mesmo jeito. Diferente das linguagens, o compilador de C não muda de versão por projeto: é base do sistema, como o `python3-devel`. Custa por volta de 350 MB; a alternativa era um Distrobox só para compilar, com o `cargo` da conta rodando lá dentro. O `just check` compila e roda um programa em C e outro em C++, com o gcc e com o clang.
+
 É também o que dispensa container para desenvolver: o container continua
 valendo para os **serviços** do projeto (`docker compose`, Sail) e para
 ambientes fechados (Distrobox, seção 16), não para a linguagem.
@@ -1114,7 +1116,7 @@ Flutter          fvm install / fvm use, por projeto (.fvmrc)
 - **Emulador:** o `/dev/kvm` é liberado para todos (`MODE="0666"`, na regra padrão do udev do systemd).
 - **Celular por USB para o `adb`:** o `70-uaccess.rules` do systemd libera dispositivos ADB e fastboot ao usuário logado, sem regra extra.
 
-**Onde um container ainda cabe:** o Flutter para **desktop Linux** exige `clang`, `cmake`, `ninja-build` e `gtk3-devel`, que a imagem não traz. Para Android e web não é preciso; se esse alvo aparecer, o lugar desses pacotes é um Distrobox, e não a imagem.
+**Desktop Linux também sem container** (desde 2026-12-15): o `clang`, o `cmake`, o `ninja-build`, o `gtk3-devel` e o `xz-devel` que o Flutter pede para esse alvo estão na imagem, junto do compilador de C (seção 17.2). Antes a decisão era deixá-los num Distrobox; com o compilador entrando na imagem para o Rust, o resto é pouco e o `flutter run -d linux` funciona direto na conta.
 
 ---
 
