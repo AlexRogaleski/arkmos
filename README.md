@@ -18,7 +18,7 @@ O objetivo não é publicar uma distribuição. É que a configuração da máqu
 | Base | Fedora 45 bootc sobre o [Universal Blue](https://universal-blue.org), Btrfs, SELinux enforcing |
 | Desktop | [niri](https://github.com/niri-wm/niri) (compositor), [Dux](https://github.com/duxlabs-dev/dux-shell) (shell), [Dux Greeter](https://github.com/duxlabs-dev/dux-greeter) (login), [Dux Files](https://github.com/duxlabs-dev/dux-files), [Dux Calendar](https://github.com/duxlabs-dev/dux-calendar), Discos |
 | Terminal | [foot](https://codeberg.org/dnkl/foot), zsh com configuração própria, [starship](https://starship.rs), JetBrains Mono Nerd Font, btop |
-| Desenvolvimento | VS Code, Docker CE + compose, Podman, Distrobox, [mise](https://mise.jdx.dev), Git, GitHub CLI, Neovim, lazygit, lazydocker |
+| Desenvolvimento | VS Code, Docker CE + compose, Podman, Distrobox, [mise](https://mise.jdx.dev), Git, GitHub CLI, Neovim, tmux, yazi, lazygit, lazydocker, clientes do PostgreSQL e do MariaDB |
 | Aplicativos | Flatpaks do Flathub, instalados sozinhos no primeiro boot e mantidos pela lista da imagem: Chrome, OnlyOffice, Papers, Loupe, Showtime e outros |
 | Sistema | PipeWire, NetworkManager, BlueZ, CUPS com assistente de impressão, TuneD, Flatpak |
 | Localização | pt_BR.UTF-8, teclado ABNT2, `America/Sao_Paulo` |

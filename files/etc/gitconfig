@@ -1,0 +1,16 @@
+# Arkmos — configuração de sistema do git (PROJECT.md §17).
+#
+# Só o pager: diffs pelo delta, com realce de sintaxe. Um ~/.gitconfig da
+# conta vence qualquer linha daqui, e nome e e-mail continuam sendo dela.
+
+[core]
+	pager = delta
+
+[interactive]
+	# O 'git add -p' também passa pelo delta.
+	diffFilter = delta --color-only
+
+[delta]
+	# n e N pulam de arquivo em arquivo dentro do diff.
+	navigate = true
+	dark = true

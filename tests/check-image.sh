@@ -1047,7 +1047,41 @@ check "binários upstream instalados e executáveis" \
     run sh -c 'starship --version >/dev/null &&
                lazygit --version >/dev/null &&
                lazydocker --version >/dev/null &&
+               yazi --version >/dev/null &&
+               ya --version >/dev/null &&
                mise --version >/dev/null 2>/dev/null'
+
+# Só os clientes: os servidores de banco não entram na imagem (§19).
+check "tmux, delta, cava e clientes de banco instalados, sem os servidores" \
+    run sh -c 'tmux -V >/dev/null &&
+               delta --version >/dev/null &&
+               cava -v >/dev/null &&
+               psql --version >/dev/null &&
+               mariadb --version >/dev/null &&
+               ! command -v postgres >/dev/null &&
+               ! command -v mariadbd >/dev/null'
+
+# Sem conta nem ~/.config: o que aparece é a configuração de /etc/xdg (§26.1).
+check "fastfetch com a configuração e a logo do Arkmos" \
+    run sh -c 'test -s /usr/share/arkmos/fastfetch/logo.txt &&
+               fastfetch --pipe 2>/dev/null | grep -q "Sistema.*Arkmos"'
+
+check "Kooha na lista de Flatpaks" \
+    run grep -qx "\[Flatpak Preinstall io.github.seadve.Kooha\]" \
+        /usr/share/flatpak/preinstall.d/arkmos.preinstall
+
+# O que as receitas run-vm e run-iso do Justfile pedem ao QEMU (§29).
+check "QEMU com UEFI, janela GTK e virtio-vga-gl" \
+    run sh -c 'test -f /usr/share/edk2/ovmf/OVMF_CODE.fd &&
+               test -f /usr/share/edk2/ovmf/OVMF_VARS.fd &&
+               qemu-system-x86_64 -display help | grep -qx gtk &&
+               qemu-system-x86_64 -device help | grep -q "\"virtio-vga-gl\""'
+
+# O 'just iso' confere a ISO gerada com o 7z (§29).
+check "7z presente" run sh -c 'command -v 7z >/dev/null'
+
+check "git pagina pelo delta" \
+    run sh -c 'test "$(git config --system core.pager)" = delta'
 
 # O mise atualiza com a imagem (§17.2): sem aviso de versão nova nem
 # self-update, que falharia em /usr.

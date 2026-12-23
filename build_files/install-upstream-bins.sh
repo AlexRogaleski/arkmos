@@ -16,6 +16,7 @@
 #   mise         <tag>/SHASUMS256.txt
 #   satty        sem arquivo de checksums; o GitHub mostra o sha256 de cada
 #                asset na API da release (campo 'digest')
+#   yazi         idem: o 'digest' do asset na API da release
 
 set -euo pipefail
 
@@ -33,6 +34,9 @@ MISE_SHA256="cf6c0d4713932cf47da67f4f753348bc1ccf9a22d4d1e3c76d3c23a6187a853c"
 
 SATTY_VERSION="0.23.0"
 SATTY_SHA256="96bb0951186a86544d6815db88d89895a0f90927431b0a54dbc3d2da2785c1c2"
+
+YAZI_VERSION="26.9.1"
+YAZI_SHA256="9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -113,6 +117,21 @@ install -Dm0644 "$WORK/satty/assets/satty.svg" /usr/share/icons/hicolor/scalable
 install -Dm0644 "$WORK/satty/man/satty.1" /usr/share/man/man1/satty.1
 install -Dm0644 "$WORK/satty/LICENSE" /usr/share/licenses/satty/LICENSE
 
+# yazi — gerenciador de arquivos no terminal, com prévia de imagem pelo sixel
+# do foot. Fora do Fedora. Artefato musl, estático. É um zip, extraído pelo
+# python, que a imagem já tem; o 'ya' é o gerenciador de plugins dele. O
+# checksum é o campo 'digest' do asset na API da release, como o do Satty.
+echo "==> yazi ${YAZI_VERSION}"
+fetch "https://github.com/sxyazi/yazi/releases/download/v${YAZI_VERSION}/yazi-x86_64-unknown-linux-musl.zip" \
+    "$WORK/yazi.zip" "$YAZI_SHA256"
+python3 -m zipfile -e "$WORK/yazi.zip" "$WORK"
+YAZI_DIR="$WORK/yazi-x86_64-unknown-linux-musl"
+install -Dm0755 "$YAZI_DIR/yazi" /usr/bin/yazi
+install -Dm0755 "$YAZI_DIR/ya" /usr/bin/ya
+install -Dm0644 "$YAZI_DIR/completions/_yazi" /usr/share/zsh/site-functions/_yazi
+install -Dm0644 "$YAZI_DIR/completions/_ya" /usr/share/zsh/site-functions/_ya
+install -Dm0644 "$YAZI_DIR/LICENSE" /usr/share/licenses/yazi/LICENSE
+
 chmod 0755 /usr/bin/starship /usr/bin/lazygit /usr/bin/lazydocker /usr/bin/mise
 
 # Executar cada um fecha o que o checksum não cobre: um tarball da arquitetura
@@ -123,3 +142,5 @@ echo "==> verificando"
 /usr/bin/lazydocker --version | head -1
 /usr/bin/mise --version | head -1
 /usr/bin/satty --version | head -1
+/usr/bin/yazi --version | head -1
+/usr/bin/ya --version | head -1
