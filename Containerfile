@@ -90,6 +90,12 @@ COPY files/etc/yum.repos.d/ /etc/yum.repos.d/
 # O kmscon sai (§12.3): no Fedora 45 ele assume os consoles de texto e disputa
 # a vt1 com o assistente do primeiro boot, o greetd e o login de recuperação.
 #
+# 'postgresql' e 'mariadb' são só os clientes (psql e pg_dump; mariadb e
+# mariadb-dump, que também falam com MySQL); os servidores são outros pacotes
+# e ficam em container (§19). O 'fastfetch' vem da base e segue listado pelo
+# mesmo motivo dos portais. O 'git-delta' é o pager do git, ligado no
+# /etc/gitconfig.
+#
 # O papel de parede da versão tem o número do Fedora no nome do pacote, que
 # por isso sai do 'rpm -E %fedora'.
 # ---------------------------------------------------------------------------
@@ -136,6 +142,12 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         yaru-icon-theme \
         adw-gtk3-theme \
         neovim \
+        tmux \
+        git-delta \
+        postgresql \
+        mariadb \
+        fastfetch \
+        cava \
         eza \
         bat \
         fd-find \
@@ -261,6 +273,22 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         wl-mirror \
         wdisplays \
         zenity \
+    && dnf clean all
+
+# QEMU para as receitas 'just run-vm' e 'just run-iso' (§29, §30): UEFI pelo
+# edk2-ovmf, e a janela GTK com virtio-vga-gl listada módulo a módulo, porque
+# sem dependências fracas o qemu-kvm pode não trazê-los. Sem libvirt nem
+# virt-manager. O '7zip' é o 7z que o 'just iso' usa para conferir a ISO: já
+# vem da base, e segue listado porque ela vem sendo podada. O emulador do
+# Android Studio não usa nada daqui: traz o próprio QEMU e só precisa do
+# /dev/kvm (§17).
+RUN dnf -y --setopt=install_weak_deps=False install \
+        qemu-kvm \
+        qemu-ui-gtk \
+        qemu-ui-opengl \
+        qemu-device-display-virtio-vga-gl \
+        edk2-ovmf \
+        7zip \
     && dnf clean all
 
 # Lista de variáveis no import-environment do niri-session (§27.4). O script

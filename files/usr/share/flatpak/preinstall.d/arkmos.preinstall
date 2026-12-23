@@ -58,6 +58,10 @@ Branch=stable
 [Flatpak Preinstall org.gnome.Showtime]
 Branch=stable
 
+# Gravação de tela (pelo portal de captura, que o niri atende)
+[Flatpak Preinstall io.github.seadve.Kooha]
+Branch=stable
+
 # Calculadora
 [Flatpak Preinstall org.gnome.Calculator]
 Branch=stable

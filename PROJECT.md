@@ -1004,10 +1004,15 @@ Zsh
 Python
 OpenSSH (cliente)
 eza / bat / fd / fzf / ripgrep / zoxide
+tmux
+git-delta
+yazi 26.9.1
 lazygit / lazydocker
 mise 2026.9.10
 VS Code 1.139
 ```
+
+O `git-delta` é o pager do git: o `/etc/gitconfig` da imagem aponta `core.pager` e o `git add -p` para ele, e um `~/.gitconfig` da conta vence. O lazygit não lê esse arquivo e segue com o diff próprio. O tmux vem sem configuração da imagem. O yazi é o gerenciador de arquivos do terminal, com prévia de imagem pelo sixel do foot.
 
 ## 17.1 VS Code na imagem, não em Flatpak
 
@@ -1154,6 +1159,11 @@ Infraestrutura atual/futura:
 Supabase
 ```
 
+Na imagem vão só os clientes; os servidores ficam em container, por projeto:
+
+- `postgresql`: `psql`, `pg_dump` e `pg_restore`;
+- `mariadb`: `mariadb` e `mariadb-dump`, que também falam com MySQL — para os dumps dos projetos legados em migração para Laravel.
+
 ---
 
 # 20. Áudio
@@ -1278,6 +1288,7 @@ Onde fica cada aplicativo em uso:
 | Android Studio, Flutter via FVM | `$HOME`, sem container (seção 17.4) |
 | Tolaria, Tabularis | AppImage, pelo Gear Lever |
 | Captura de tela com anotação | Dux e Satty, no `Super+Shift+3` e `Super+Shift+4` |
+| Gravação de tela | Kooha, Flatpak, pelo portal de captura |
 
 Lista declarada de Flatpaks:
 
@@ -1428,6 +1439,8 @@ prefer-no-csd no niri            decoração desenhada pelo compositor
 /etc/greetd/config.toml          tela de login do Dux, sobre o niri de
   + niri.kdl                     /etc/greetd/niri.kdl
 /usr/share/plymouth/themes/      splash de boot com o nome do sistema
+/etc/xdg/fastfetch/config.jsonc  fastfetch com a logo e as cores do sistema,
+                                 chaves em português
   arkmos
 /usr/share/backgrounds/arkmos    papéis de parede do projeto, mais o gerado
                                  no build; os do Fedora ficam ao lado
@@ -2094,6 +2107,8 @@ sudo dnf install just podman qemu-kvm edk2-ovmf p7zip skopeo jq git gh
 
 Numa base atômica do Universal Blue, `podman`, `skopeo`, `jq`, `git` e `just` já vêm; o que falta (`qemu-kvm`, `edk2-ovmf`, `p7zip`) entra por `rpm-ostree install` ou, se preferir não empilhar pacote, pelo virt-manager em vez das receitas de QEMU.
 
+No próprio Arkmos, `qemu-kvm` e `edk2-ovmf` já estão na imagem, com os módulos da janela GTK e do `virtio-vga-gl` que as receitas usam, e o `7z` vem do pacote `7zip`, que substituiu o `p7zip` no Fedora. Nada a instalar por fora. O libvirt e o virt-manager não entram.
+
 O `just lint` não exige shellcheck, shfmt nem actionlint instalados: cada receita usa o binário local quando existe e cai num container com versão fixada quando não existe — na imagem do Arkmos os binários existem. Com `ARKMOS_LINT_CONTAINER=1` ele força o container, que é como o CI roda, porque o runner traz shellcheck 0.9.0 e a versão fixada é a 0.11.0. Os mounts usam `--security-opt label=disable`, e não `:Z`: o `:Z` relabela o diretório inteiro e falha no que pertence a outro usuário — a ISO que o builder gera fica como `qemu`, e o lint parava com `lsetxattr ... operation not permitted`. As ferramentas só leem o repositório.
 
 ### Três fluxos, e o que cada um exige
@@ -2378,7 +2393,7 @@ arkmos/
 │   └── check-image.sh             verificações, compartilhadas com o CI
 │
 ├── build_files/                   rodam no build e NÃO ficam na imagem
-│   ├── install-upstream-bins.sh   starship, lazygit, lazydocker, mise, satty (sha256)
+│   ├── install-upstream-bins.sh   starship, lazygit, lazydocker, mise, satty, yazi (sha256)
 │   ├── install-nerd-font.sh       JetBrains Mono patched (sha256)
 │   ├── install-cursor.sh          cursores Bibata Modern Ice e Classic (sha256)
 │   ├── install-nvim-plugins.sh    tokyonight.nvim e mini.nvim (commit)
@@ -2393,6 +2408,7 @@ arkmos/
 │
 └── files/                         copiado para dentro da imagem
     ├── etc/
+    │   ├── gitconfig              delta como pager do git
     │   ├── greetd/config.toml
     │   ├── greetd/niri.kdl        o niri da tela de login
     │   ├── hostname
@@ -2402,6 +2418,7 @@ arkmos/
     │   ├── plymouth/plymouthd.conf
     │   ├── profile.d/mise.sh      ativação do mise no bash
     │   ├── skel/                  defaults de VS Code, Dux, GTK e btop; ~/.zshrc vazio
+    │   ├── xdg/fastfetch/config.jsonc  fastfetch com a logo do Arkmos
     │   ├── xdg/mimeapps.list      aplicativos padrão por tipo de arquivo
     │   ├── xdg/xdg-terminals.list terminal padrão (foot)
     │   ├── xdg-desktop-portal/niri-portals.conf
@@ -2428,6 +2445,7 @@ arkmos/
         ├── share/arkmos/
         │   ├── dux/               tema Tokyo Night, semente da tela de login e as
         │   │                      interfaces traduzidas (geradas no build)
+        │   ├── fastfetch/logo.txt logo em texto do fastfetch
         │   ├── flatpak-overrides/ permissões globais e por aplicativo
         │   ├── starship.toml      prompt
         │   ├── fprintd-etu906.env ambiente do fprintd para o leitor 1c7a:05d5
