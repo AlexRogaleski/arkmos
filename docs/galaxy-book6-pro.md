@@ -146,11 +146,24 @@ curl -LO https://gist.githubusercontent.com/Anzeroth/6c48b26c390cef810d9142d710c
 sha256sum fmv-etu906-05d5-galaxybook6.patch     # tem que dar 66a57278...c598
 git apply fmv-etu906-05d5-galaxybook6.patch
 
+# Dois ajustes para a tela de bloqueio (explicados abaixo)
+sed -i 's/^#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (60 \* G_USEC_PER_SEC)$/#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (120 * G_USEC_PER_SEC)/' \
+    libfprint/drivers/egismoc/egismoc.h
+sed -i 's/^  dev_class->temp_hot_seconds = 0;$/  dev_class->temp_hot_seconds = -1;/' \
+    libfprint/drivers/egismoc/egismoc.c
+grep -n 'FINGER_ON_SENSOR_TIMEOUT_USEC (120\|temp_hot_seconds = -1' \
+    libfprint/drivers/egismoc/egismoc.[ch]    # tem que mostrar as duas linhas
+
 meson setup build --prefix=/usr --buildtype=release -Ddrivers=egismoc \
     -Dintrospection=false -Ddoc=false -Dudev_rules=disabled -Dudev_hwdb=disabled
 meson compile -C build
 meson test -C build        # egismoc e fpi-sdcp têm que passar
 ```
+
+Os dois `sed` existem por causa da tela de bloqueio, que mantém o leitor esperando o dedo o tempo todo:
+
+- **Espera de 120 s.** Com os 60 s do patch, o driver desiste antes do `timeout` do `pam_fprintd` e devolve erro, e a tela de bloqueio pode tratar cada espera sem dedo como falha do leitor.
+- **Sem o modelo de temperatura.** A libfprint estima o aquecimento do sensor pelo tempo de uso, sem medir nada. Depois de uns três minutos de espera ela dá o sensor por quente, cancela a leitura e recusa as seguintes, no bloqueio e no `sudo`. No journal o erro aparece como `Could not verify integrity of the device, it cannot be trusted!`, porque no fork falta um `break` e o erro de temperatura sai com o texto do erro de integridade. Os outros leitores *match-on-chip* da libfprint já vêm com o modelo desligado.
 
 ### 3.3 Instalar como biblioteca privada do fprintd
 

@@ -13,6 +13,20 @@ ARG BASE_IMAGE="ghcr.io/ublue-os/base-main:45"
 # Compila o fork com SDCP no commit testado, mais o patch da comunidade para
 # este firmware, conferido por SHA-256. Só o driver egismoc: a biblioteca
 # fica privada, carregada pelo fprintd apenas nas máquinas com o leitor.
+#
+# O sed sobe de 60 s para 120 s a espera do driver pelo dedo. Ela precisa ser
+# maior que o timeout=90 do pam_fprintd na tela de bloqueio do Dux: com 60 s o
+# driver desistia antes, com erro, e o Dux contava cada espera sem dedo como
+# falha do leitor e o tirava da tela (§10.1).
+#
+# O outro sed desliga o modelo de temperatura da libfprint para este driver,
+# como fazem os outros leitores match-on-chip. Ele é uma estimativa por tempo
+# de uso, e não uma medida: com a tela de bloqueio mantendo o leitor ativo, em
+# uns três minutos ele dava o sensor por quente, cancelava a leitura e
+# recusava as seguintes, no bloqueio e no sudo. O fork ainda mostra esse erro
+# com o texto do erro de integridade, por um 'break' que falta (§10.1).
+#
+# O build falha se uma das duas linhas mudar.
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE} AS libfprint-builder
 
@@ -34,6 +48,13 @@ RUN echo "${LIBFPRINT_ETU906_PATCH_SHA256}  /tmp/galaxybook6-05d5.patch" | sha25
     && git -C /tmp/libfprint checkout --quiet FETCH_HEAD \
     && cd /tmp/libfprint \
     && git apply /tmp/galaxybook6-05d5.patch \
+    && sed -i 's/^#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (60 \* G_USEC_PER_SEC)$/#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (120 * G_USEC_PER_SEC)/' \
+        libfprint/drivers/egismoc/egismoc.h \
+    && grep -qx '#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (120 \* G_USEC_PER_SEC)' \
+        libfprint/drivers/egismoc/egismoc.h \
+    && sed -i 's/^  dev_class->temp_hot_seconds = 0;$/  dev_class->temp_hot_seconds = -1;/' \
+        libfprint/drivers/egismoc/egismoc.c \
+    && grep -qx '  dev_class->temp_hot_seconds = -1;' libfprint/drivers/egismoc/egismoc.c \
     && meson setup build --prefix=/usr --buildtype=release \
         -Ddrivers=egismoc -Dintrospection=false -Ddoc=false \
         -Dudev_rules=disabled -Dudev_hwdb=disabled \
